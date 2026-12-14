@@ -1,0 +1,11 @@
+name: zariya_contracts
+description: Interfaces and data models the ML and Payment teams implement. No UI, no ML code.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
