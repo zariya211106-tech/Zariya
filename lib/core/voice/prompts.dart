@@ -35,6 +35,7 @@ class Prompts {
   String scanPermissionNeeded() => strings.vScanPermissionNeeded;
   String scanError(ScanError error) => switch (error) {
     ScanError.cameraUnavailable => strings.vScanErrorCamera,
+    ScanError.cancelled => strings.vScan,
     ScanError.permissionDenied => strings.vScanPermissionNeeded,
     ScanError.invalidQr => strings.vScanErrorInvalid,
   };

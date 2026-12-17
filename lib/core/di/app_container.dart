@@ -1,8 +1,10 @@
 import 'package:zariya_contracts/zariya_contracts.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../mock/mock_digit_recognizer.dart';
 import '../../mock/mock_payment_gateway.dart';
 import '../../scanner/camera_qr_scanner.dart';
+import '../../scanner/guided_android_qr_scanner.dart';
 import '../gesture/haptics.dart';
 import '../security/biometric_gate.dart';
 import '../voice/prompts.dart';
@@ -29,12 +31,15 @@ class AppContainer {
   }) : voiceGuide = voiceGuide ?? VoiceGuide(FlutterTtsEngine()),
        biometric = biometric ?? BiometricGate.forPlatform();
 
-  // ---- Plug-in points (digits and payment are mocks until those services are ready) ----
+  // ---- Plug-in points ----
 
   /// The phone's camera, reading UPI QR codes. A fresh instance is created each time the scan screen starts.
-  static QrScanner _qrScanner() => CameraQrScanner();
+  static QrScanner _qrScanner() => defaultTargetPlatform == TargetPlatform.android
+      ? GuidedAndroidQrScanner()
+      : CameraQrScanner();
 
-  /// ML team: handwritten digit recognition for the Amount and PIN drawing screens.
+  /// Legacy handwritten classifier hook. Amount and PIN screens now use line-crossing input;
+  /// this factory remains available for experiments that restore an image-based recognizer.
   ///
   /// The mock does not read the drawing. It "recognises" a fixed sequence: any 3 drawn amount
   /// digits read as 1, 0, 0 (₹100); PIN digits read as 1, 2, 3, 4.
