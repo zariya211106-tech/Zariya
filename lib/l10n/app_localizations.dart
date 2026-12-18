@@ -223,6 +223,12 @@ abstract class AppStrings {
   /// **'Draw anywhere, one digit at a time'**
   String get hintDraw;
 
+  /// No description provided for @hintBraille.
+  ///
+  /// In en, this message translates to:
+  /// **'Braille: press all of a digit\'s dots at once'**
+  String get hintBraille;
+
   /// No description provided for @hintReview.
   ///
   /// In en, this message translates to:
@@ -451,6 +457,24 @@ abstract class AppStrings {
   /// **'Please draw a clearer digit'**
   String get vDrawClearer;
 
+  /// No description provided for @vAmountIntroBraille.
+  ///
+  /// In en, this message translates to:
+  /// **'You are paying {payee}. Enter the amount in braille, one digit at a time. Dots 1 and 2 are on the left half of the screen, dots 4 and 5 on the right'**
+  String vAmountIntroBraille(String payee);
+
+  /// No description provided for @vAmountClearedBraille.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount cleared. Enter the amount in braille'**
+  String get vAmountClearedBraille;
+
+  /// No description provided for @vNotBrailleDigit.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a braille number. Try again'**
+  String get vNotBrailleDigit;
+
   /// No description provided for @vAuthenticateToContinue.
   ///
   /// In en, this message translates to:
@@ -480,6 +504,18 @@ abstract class AppStrings {
   /// In en, this message translates to:
   /// **'{entered} of {total} digits entered. Draw the next digit'**
   String vPinProgress(int entered, int total);
+
+  /// No description provided for @vEnterPinBraille.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter pin in braille, one digit at a time'**
+  String get vEnterPinBraille;
+
+  /// No description provided for @vPinProgressBraille.
+  ///
+  /// In en, this message translates to:
+  /// **'{entered} of {total} digits entered. Enter the next digit'**
+  String vPinProgressBraille(int entered, int total);
 
   /// No description provided for @vPinComplete.
   ///

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/di/app_container.dart';
 import '../../core/gesture/swipe_detector.dart';
+import '../../core/ui/braille_pad.dart';
 import '../../core/ui/drawing_pad.dart';
 import '../../core/ui/parts.dart';
 import '../../core/ui/screen_base.dart';
@@ -12,8 +14,10 @@ enum EntryMode { drawing, review }
 
 /// Shared behaviour of the Amount and PIN screens:
 ///
-///  DRAWING: one touch is one digit. Each side-to-side crossing of an invisible horizontal line
-///           increments the digit; a touch with no crossings is zero.
+///  DRAWING: digits are entered one at a time, by the app's [DigitInputMethod]:
+///           - braille: one press of up to four fingers spells a digit (see [BraillePad]);
+///           - line crossing: one touch is one digit. Each crossing of an invisible horizontal
+///             line increments the digit; a touch with no crossings is zero.
 ///  REVIEW:  reached when input is complete, or after a pause in drawing. Drawing is off;
 ///           "Swipe right to confirm or left to re-enter".
 abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenState<T> {
@@ -25,7 +29,9 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
 
   Timer? _idleReview;
   Timer? _pendingTap;
-  int _pendingTapCount = 0;
+
+  /// Quick one-finger touches, held back briefly: two of them may turn out to be a double tap.
+  final _pendingTaps = <int?>[];
 
   /// Change this single value while experimenting with the invisible thresholds.
   static int crossingLineCount = 7;
@@ -33,6 +39,8 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   String get title;
   IconData get bottomIcon;
   bool get showInk;
+
+  bool get braille => services.digitInput == DigitInputMethod.braille;
 
   /// Move to REVIEW automatically after the user stops drawing (amount), or only when complete
   /// (PIN).
@@ -60,7 +68,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
     if (gesture == Gesture.doubleTap) {
       _pendingTap?.cancel();
       _pendingTap = null;
-      _pendingTapCount = 0;
+      _pendingTaps.clear();
       _startIdleTimer();
     }
     return super.onGesture(gesture);
@@ -81,7 +89,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   @override
   void onResume() {
     super.onResume();
-    if (_pendingTapCount > 0) {
+    if (_pendingTaps.isNotEmpty) {
       _pendingTap = Timer(const Duration(milliseconds: 400), _flushPendingTaps);
     } else {
       _startIdleTimer();
@@ -100,7 +108,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   void onLeave() {
     _idleReview?.cancel();
     _pendingTap?.cancel();
-    _pendingTapCount = 0;
+    _pendingTaps.clear();
   }
 
   @override
@@ -118,7 +126,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
 
   void _onDigitDrawn(int? digit, bool wasTap) {
     if (wasTap) {
-      _pendingTapCount++;
+      _pendingTaps.add(digit);
       _pendingTap = Timer(const Duration(milliseconds: 400), _flushPendingTaps);
       return;
     }
@@ -126,22 +134,26 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
     _handleDigit(digit);
   }
 
-  void _onTouchCancelled() => _flushPendingTaps();
+  void _onTouchCancelled() {
+    _flushPendingTaps();
+    _startIdleTimer(); // the touch that stopped it was dropped
+  }
 
   void _flushPendingTaps() {
     _pendingTap?.cancel();
     _pendingTap = null;
-    final tapCount = _pendingTapCount;
-    _pendingTapCount = 0;
-    for (var i = 0; i < tapCount && mounted && _mode == EntryMode.drawing; i++) {
-      _handleDigit(0);
+    final taps = List.of(_pendingTaps);
+    _pendingTaps.clear();
+    for (final digit in taps) {
+      if (!mounted || _mode != EntryMode.drawing) break;
+      _handleDigit(digit);
     }
   }
 
   void _handleDigit(int? digit) {
     if (!mounted || _mode != EntryMode.drawing) return;
     if (digit == null || digit < 0 || digit > 9) {
-      voice.say(prompts.drawClearer());
+      voice.say(braille ? prompts.notBrailleDigit() : prompts.drawClearer());
       _startIdleTimer();
       return;
     }
@@ -169,7 +181,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   bool _reenter() {
     _pendingTap?.cancel();
     _pendingTap = null;
-    _pendingTapCount = 0;
+    _pendingTaps.clear();
     setState(() {
       clearInput();
       _mode = EntryMode.drawing;
@@ -232,7 +244,9 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
                         style: ShapeStyle.hintChip,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         child: Text(
-                          _mode == EntryMode.drawing ? s.hintDraw : s.hintReview,
+                          _mode == EntryMode.review
+                              ? s.hintReview
+                              : (braille ? s.hintBraille : s.hintDraw),
                           style: const TextStyle(fontSize: 15, color: ZariyaColors.textSecondary),
                         ),
                       ),
@@ -244,18 +258,28 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
               ),
             ],
           ),
-          DrawingPad(
-            enabled: _mode == EntryMode.drawing,
-            showInk: showInk,
-            lineCount: crossingLineCount,
-            onTouchStarted: () {
-              services.haptics.digitInput();
-              _onTouchStarted();
-            },
-            onTouchCancelled: _onTouchCancelled,
-            onLineCrossed: services.haptics.digitInput,
-            onDigitDrawn: _onDigitDrawn,
-          ),
+          if (braille)
+            BraillePad(
+              enabled: _mode == EntryMode.drawing,
+              showTouches: showInk,
+              onTouchStarted: _onTouchStarted,
+              onTouchCancelled: _onTouchCancelled,
+              onFingerDown: services.haptics.digitInput,
+              onDigitEntered: _onDigitDrawn,
+            )
+          else
+            DrawingPad(
+              enabled: _mode == EntryMode.drawing,
+              showInk: showInk,
+              lineCount: crossingLineCount,
+              onTouchStarted: () {
+                services.haptics.digitInput();
+                _onTouchStarted();
+              },
+              onTouchCancelled: _onTouchCancelled,
+              onLineCrossed: services.haptics.digitInput,
+              onDigitDrawn: _onDigitDrawn,
+            ),
         ],
       ),
     );

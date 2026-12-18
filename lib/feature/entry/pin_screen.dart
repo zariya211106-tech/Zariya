@@ -7,7 +7,7 @@ import '../../core/ui/screen_base.dart';
 import 'drawing_screen.dart';
 
 /// "PIN Entry Screen" (reached only after the fingerprint check on the Amount screen).
-/// Draw the 4 PIN digits one at a time; then swipe right to pay or left to re-enter.
+/// Enter the 4 PIN digits one at a time; then swipe right to pay or left to re-enter.
 /// The digits are never spoken or shown, only "Digit N entered".
 class PinScreen extends ZariyaScreen {
   const PinScreen({super.key, required super.services, required super.flow});
@@ -31,15 +31,17 @@ class _PinScreenState extends DrawingScreenState<PinScreen> {
   @override
   bool get reviewWhenIdle => false;
 
-  /// For safety the PIN is drawn "blind": strokes are captured but never shown on screen.
+  /// For safety the PIN is entered "blind": strokes and finger positions are never shown.
   @override
   bool get showInk => false;
 
   @override
   String announcement() {
     if (mode == EntryMode.review) return prompts.pinComplete();
-    if (_count == 0) return prompts.enterPin();
-    return prompts.pinProgress(_count, _pinLength);
+    if (_count == 0) return braille ? prompts.enterPinBraille() : prompts.enterPin();
+    return braille
+        ? prompts.pinProgressBraille(_count, _pinLength)
+        : prompts.pinProgress(_count, _pinLength);
   }
 
   @override

@@ -7,7 +7,7 @@ import '../../core/security/biometric_gate.dart';
 import '../../core/ui/screen_base.dart';
 import 'drawing_screen.dart';
 
-/// "Amount Entry Screen": draw the amount digit by digit, then swipe right to confirm.
+/// "Amount Entry Screen": enter the amount digit by digit (braille or line crossing), then swipe right to confirm.
 /// Confirming asks for the fingerprint ("Authenticate to continue") before the PIN screen.
 class AmountScreen extends ZariyaScreen {
   const AmountScreen({super.key, required super.services, required super.flow});
@@ -35,7 +35,10 @@ class _AmountScreenState extends DrawingScreenState<AmountScreen> {
   @override
   String announcement() {
     if (mode == EntryMode.review) return prompts.amountReview(_rupees);
-    if (_digits.isEmpty) return prompts.amountIntro(entry.payee?.name ?? '');
+    if (_digits.isEmpty) {
+      final payee = entry.payee?.name ?? '';
+      return braille ? prompts.amountIntroBraille(payee) : prompts.amountIntro(payee);
+    }
     return prompts.amountValue(_rupees);
   }
 
@@ -55,7 +58,7 @@ class _AmountScreenState extends DrawingScreenState<AmountScreen> {
   @override
   void clearInput() => _digits = '';
   @override
-  String clearedPrompt() => prompts.amountCleared();
+  String clearedPrompt() => braille ? prompts.amountClearedBraille() : prompts.amountCleared();
   @override
   String reviewPrompt() => prompts.confirmOrReenter();
 

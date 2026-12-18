@@ -1,5 +1,6 @@
 // Drives the real UI from splash to receipt with touches, as a user would. Only speech,
 // fingerprint and vibration are faked.
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:zariya/app.dart';
 import 'package:zariya/core/di/app_container.dart';
 import 'package:zariya/core/security/biometric_gate.dart';
+import 'package:zariya/core/ui/braille_digits.dart';
+import 'package:zariya/core/ui/braille_pad.dart';
 import 'package:zariya/core/ui/drawing_pad.dart';
 import 'package:zariya/feature/entry/drawing_screen.dart';
 import 'package:zariya/core/voice/prompts.dart';
@@ -47,6 +50,7 @@ class App {
   final speech = FakeSpeechEngine();
   final haptics = FakeHaptics();
   late FakeBiometricGate biometric;
+  late DigitInputMethod digitInput;
 
   String get lastSpoken => speech.spoken.last;
 
@@ -54,7 +58,9 @@ class App {
     FakeBiometricGate? biometric,
     PaymentGateway gateway = const MockPaymentGateway(),
     QrScanner Function() scanner = MockQrScanner.new,
+    DigitInputMethod digitInput = DigitInputMethod.lineCrossing,
   }) async {
+    this.digitInput = digitInput;
     await initializeDateFormatting();
     tester.view
       ..physicalSize = const Size(1080, 2400)
@@ -66,6 +72,7 @@ class App {
       voiceGuide: VoiceGuide(speech),
       biometric: this.biometric,
       haptics: haptics,
+      digitInput: digitInput,
       paymentGateway: gateway,
       qrScannerFactory: scanner,
       digitRecognizerFactory: (field) =>
@@ -100,10 +107,50 @@ class App {
     await tester.pump();
   }
 
+  /// Enters one digit with the app's input method.
+  Future<void> enterDigit(int digit) => digitInput == DigitInputMethod.braille
+      ? pressBraille(brailleDigitDots[digit]!)
+      : crossLines(digit);
+
+  /// One braille press: a finger on each of [dots], roughly where a user would put them.
+  Future<void> pressBraille(Set<int> dots) {
+    final pad = tester.getRect(find.byType(BraillePad));
+    Offset spot(double x, double y) => pad.topLeft + Offset(pad.width * x, pad.height * y);
+    return press([
+      for (final dot in dots)
+        switch (dot) {
+          1 => spot(0.3, 0.35),
+          2 => spot(0.3, 0.65),
+          4 => spot(0.7, 0.35),
+          _ => spot(0.7, 0.65),
+        },
+    ]);
+  }
+
+  /// Puts a finger down at each of [fingers], one just after another, then lifts them all.
+  ///
+  /// Touches are time-stamped (test touches otherwise all happen at time 0), so two presses in
+  /// a row aren't mistaken for a double tap.
+  Future<void> press(List<Offset> fingers) async {
+    Duration now() => Duration(microseconds: clock.now().microsecondsSinceEpoch);
+    final gestures = <TestGesture>[];
+    for (final finger in fingers) {
+      final gesture = await tester.createGesture();
+      await gesture.down(finger, timeStamp: now());
+      gestures.add(gesture);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pump(const Duration(milliseconds: 60));
+    for (final gesture in gestures) {
+      await gesture.up(timeStamp: now());
+    }
+    await wait(0.8);
+  }
+
   /// One touch that crosses [digit] of the invisible lines, as the user would: start above
   /// the first line and slide down past [digit] of them. For 0, a sideways slide that crosses
   /// none (it would be a swipe anywhere but on a drawing screen).
-  Future<void> enterDigit(int digit) async {
+  Future<void> crossLines(int digit) async {
     final pad = find.byType(DrawingPad);
     final topLeft = tester.getTopLeft(pad);
     final size = tester.getSize(pad);
@@ -349,4 +396,120 @@ void main() {
     await app.swipeRight(fromX: 5);
     expect(find.text('Amount Entry Screen'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  group('braille', () {
+    const braille = DigitInputMethod.braille;
+
+    journey('splash to receipt, entering digits in braille', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      expect(
+        app.lastSpoken,
+        'You are paying Sharma General Store. Enter the amount in braille, one digit at a time. '
+        'Dots 1 and 2 are on the left half of the screen, dots 4 and 5 on the right',
+      );
+      expect(find.text("Braille: press all of a digit's dots at once"), findsOneWidget);
+
+      await app.enterDigit(1);
+      expect(app.lastSpoken, 'Amount 1');
+      await app.enterDigit(0);
+      await app.enterDigit(7);
+      expect(app.lastSpoken, 'Amount 107');
+      expect(find.text('₹ 107'), findsOneWidget);
+      await app.wait(5);
+      expect(app.lastSpoken, _confirmOrReenter);
+
+      await app.swipeRight();
+      expect(app.lastSpoken, 'Enter pin in braille, one digit at a time');
+      for (var i = 1; i <= 4; i++) {
+        await app.enterDigit(i + 5);
+        expect(app.speech.spoken, contains('Digit $i entered'));
+      }
+      expect(find.text('●  ●  ●  ●'), findsOneWidget);
+      await app.swipeRight();
+      await app.wait(2.5);
+      expect(find.text('Payment Successful!'), findsOneWidget);
+    });
+
+    journey('every digit can be entered', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      await app.enterDigits('123456');
+      expect(find.text('₹ 123456'), findsOneWidget);
+      await app.swipeLeft();
+      expect(app.lastSpoken, 'Amount cleared. Enter the amount in braille');
+      await app.enterDigits('789012');
+      expect(find.text('₹ 789012'), findsOneWidget);
+    });
+
+    journey('each finger buzzes as it lands', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      app.haptics.buzzes.clear();
+      await app.enterDigit(7); // all four dots
+      expect(app.haptics.buzzes, List.filled(4, 'digitInput'));
+    });
+
+    journey('a pattern that is not a digit is spoken and not entered', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      await app.pressBraille({4, 5});
+      expect(app.lastSpoken, 'That is not a braille number. Try again');
+      await app.pressBraille({4}); // a quick one-finger tap, held back for a moment first
+      expect(app.lastSpoken, 'That is not a braille number. Try again');
+      expect(find.text('₹ 0'), findsOneWidget);
+    });
+
+    journey('dots are read from where the fingers are, not only the screen half', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      final pad = app.tester.getRect(find.byType(BraillePad));
+      // Dots 1 and 2 (digit 2), both fingers in the top half of the screen.
+      await app.press([
+        pad.topLeft + Offset(pad.width * 0.25, pad.height * 0.15),
+        pad.topLeft + Offset(pad.width * 0.3, pad.height * 0.4),
+      ]);
+      expect(app.lastSpoken, 'Amount 2');
+    });
+
+    journey('a double tap repeats the instructions and enters nothing', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      await app.enterDigit(1);
+      await app.enterDigit(1); // with a pause, the same dot twice is "11"
+      expect(app.lastSpoken, 'Amount 11');
+      await app.doubleTap();
+      await app.wait(1);
+      expect(app.lastSpoken, 'Amount 11', reason: 'the instructions again');
+      expect(find.text('₹ 11'), findsOneWidget);
+      expect(app.speech.spoken, isNot(contains('That is not a braille number. Try again')));
+    });
+
+    journey('a slide is not a digit', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      final spoken = app.speech.spoken.length;
+      final gesture = await app.tester.startGesture(const Offset(100, 300));
+      await gesture.moveBy(const Offset(0, 60));
+      await gesture.moveBy(const Offset(0, 60));
+      await gesture.up();
+      await app.wait(1);
+      expect(app.speech.spoken.length, spoken);
+      expect(find.text('₹ 0'), findsOneWidget);
+    });
+
+    journey('fingers are shown on the Amount screen but never on the PIN screen', (app) async {
+      await app.open(digitInput: braille);
+      await app.goToAmount();
+      expect(app.tester.widget<BraillePad>(find.byType(BraillePad)).showTouches, isTrue);
+      await app.enterDigits('100');
+      await app.wait(5);
+      await app.swipeRight();
+      expect(find.text('PIN Entry Screen'), findsOneWidget);
+      expect(app.tester.widget<BraillePad>(find.byType(BraillePad)).showTouches, isFalse);
+      app.speech.spoken.clear();
+      await app.enterDigit(9);
+      expect(app.speech.spoken, ['Digit 1 entered'], reason: 'the PIN digit is never spoken');
+    });
+  });
 }

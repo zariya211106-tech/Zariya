@@ -14,6 +14,15 @@ import '../voice/voice_guide.dart';
 /// Which screen a digit recogniser is being created for. Real recognisers can ignore it.
 enum DigitField { amount, pin }
 
+/// How the Amount and PIN screens take digits.
+enum DigitInputMethod {
+  /// One press of up to four fingers on a 2 × 2 grid spells a braille digit (dots 1, 2, 4, 5).
+  braille,
+
+  /// One touch per digit: each crossing of an invisible horizontal line adds one.
+  lineCrossing,
+}
+
 /// The single place where services are wired together.
 ///
 /// To plug in a real implementation, change ONLY the matching default below (e.g.
@@ -25,6 +34,7 @@ class AppContainer {
     VoiceGuide? voiceGuide,
     BiometricGate? biometric,
     this.haptics = const Haptics(),
+    this.digitInput = DigitInputMethod.braille,
     this.qrScannerFactory = _qrScanner,
     this.digitRecognizerFactory = _digitRecognizer,
     this.paymentGateway = _paymentGateway,
@@ -55,6 +65,9 @@ class AppContainer {
   final VoiceGuide voiceGuide;
   final BiometricGate biometric;
   final Haptics haptics;
+
+  /// Change the default above to switch every digit screen to another input method.
+  final DigitInputMethod digitInput;
   final QrScanner Function() qrScannerFactory;
   final DigitRecognizer Function(DigitField field) digitRecognizerFactory;
   final PaymentGateway paymentGateway;

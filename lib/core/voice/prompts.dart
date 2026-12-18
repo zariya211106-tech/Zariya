@@ -51,7 +51,7 @@ class Prompts {
     ScanHint.notFound => strings.hintNotFound,
   };
 
-  // ---- amount (drawn)
+  // ---- amount (drawn or braille)
   String amountIntro(String payeeName) => strings.vAmountIntro(payeeName);
   String amountValue(int rupees) => strings.vAmountValue('$rupees');
   String amountReview(int rupees) => strings.vAmountReview('$rupees');
@@ -59,13 +59,18 @@ class Prompts {
   String amountCleared() => strings.vAmountCleared;
   String noAmount() => strings.vNoAmount;
   String drawClearer() => strings.vDrawClearer;
+  String amountIntroBraille(String payeeName) => strings.vAmountIntroBraille(payeeName);
+  String amountClearedBraille() => strings.vAmountClearedBraille;
+  String notBrailleDigit() => strings.vNotBrailleDigit;
   String authenticateToContinue() => strings.vAuthenticateToContinue;
   String authCancelledAmount() => strings.vAuthCancelledAmount;
 
-  // ---- PIN (drawn)
+  // ---- PIN (drawn or braille)
   String enterPin() => strings.vEnterPin;
   String digitEntered(int count) => strings.vDigitEntered(count);
   String pinProgress(int entered, int total) => strings.vPinProgress(entered, total);
+  String enterPinBraille() => strings.vEnterPinBraille;
+  String pinProgressBraille(int entered, int total) => strings.vPinProgressBraille(entered, total);
   String pinComplete() => strings.vPinComplete;
   String pinCleared() => strings.vPinCleared;
 
