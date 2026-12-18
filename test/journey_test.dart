@@ -1,7 +1,5 @@
 // Drives the real UI from splash to receipt with touches, as a user would. Only speech,
 // fingerprint and vibration are faked.
-import 'dart:ui' as ui;
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +8,7 @@ import 'package:zariya/app.dart';
 import 'package:zariya/core/di/app_container.dart';
 import 'package:zariya/core/security/biometric_gate.dart';
 import 'package:zariya/core/ui/drawing_pad.dart';
+import 'package:zariya/feature/entry/drawing_screen.dart';
 import 'package:zariya/core/voice/prompts.dart';
 import 'package:zariya/core/voice/voice_guide.dart';
 import 'package:zariya/l10n/app_localizations.dart';
@@ -41,16 +40,6 @@ class NoPermissionScanner extends QrScanner {
   void stop() {}
 }
 
-/// Keeps the picture the ML team will receive, so the test can check it.
-class InspectingRecognizer extends DigitRecognizer {
-  ui.Image? image;
-  @override
-  Future<int?> recognize(ui.Image digitImage) async {
-    image = digitImage.clone();
-    return 7;
-  }
-}
-
 class App {
   App(this.tester);
 
@@ -65,7 +54,6 @@ class App {
     FakeBiometricGate? biometric,
     PaymentGateway gateway = const MockPaymentGateway(),
     QrScanner Function() scanner = MockQrScanner.new,
-    DigitRecognizer? recognizer,
   }) async {
     await initializeDateFormatting();
     tester.view
@@ -81,7 +69,7 @@ class App {
       paymentGateway: gateway,
       qrScannerFactory: scanner,
       digitRecognizerFactory: (field) =>
-          recognizer ?? MockDigitRecognizer(field == DigitField.amount ? '100' : '1234'),
+          MockDigitRecognizer(field == DigitField.amount ? '100' : '1234'),
     );
     await tester.pumpWidget(ZariyaApp(services: services));
     expect(find.text('Technology that listens before it sees'), findsOneWidget);
@@ -112,13 +100,32 @@ class App {
     await tester.pump();
   }
 
-  /// A mostly horizontal stroke: it would be a swipe anywhere but on a drawing screen.
-  Future<void> drawDigit() async {
-    final gesture = await tester.startGesture(const Offset(100, 500));
-    await gesture.moveBy(const Offset(100, 0));
-    await gesture.moveBy(const Offset(50, 60));
+  /// One touch that crosses [digit] of the invisible lines, as the user would: start above
+  /// the first line and slide down past [digit] of them. For 0, a sideways slide that crosses
+  /// none (it would be a swipe anywhere but on a drawing screen).
+  Future<void> enterDigit(int digit) async {
+    final pad = find.byType(DrawingPad);
+    final topLeft = tester.getTopLeft(pad);
+    final size = tester.getSize(pad);
+    final gap = size.height / (DrawingScreenState.crossingLineCount + 1);
+    final start = topLeft + Offset(size.width / 4, gap / 2);
+    final gesture = await tester.startGesture(start);
+    if (digit == 0) {
+      await gesture.moveBy(Offset(size.width / 4, 0));
+      await gesture.moveBy(Offset(size.width / 4, 0));
+    } else {
+      for (var i = 0; i < digit; i++) {
+        await gesture.moveBy(Offset(0, gap));
+      }
+    }
     await gesture.up();
     await wait(0.8);
+  }
+
+  Future<void> enterDigits(String digits) async {
+    for (final digit in digits.split('')) {
+      await enterDigit(int.parse(digit));
+    }
   }
 
   Future<void> goToAmount() async {
@@ -129,18 +136,14 @@ class App {
 
   Future<void> goToPin() async {
     await goToAmount();
-    for (var i = 0; i < 3; i++) {
-      await drawDigit();
-    }
+    await enterDigits('100');
     await wait(5);
     await swipeRight();
     expect(find.text('PIN Entry Screen'), findsOneWidget);
   }
 
   Future<void> pay() async {
-    for (var i = 0; i < 4; i++) {
-      await drawDigit();
-    }
+    await enterDigits('1234');
     await swipeRight();
   }
 
@@ -177,11 +180,11 @@ void main() {
     expect(app.speech.spoken, contains('Opening scanner. Point your camera at the QR code'));
     expect(app.lastSpoken, 'You are paying Sharma General Store. Draw the amount');
 
-    await app.drawDigit();
+    await app.enterDigit(1);
     expect(app.lastSpoken, 'Amount 1');
+    await app.enterDigit(0);
     expect(find.text('Amount Entry Screen'), findsOneWidget, reason: 'strokes are not swipes');
-    await app.drawDigit();
-    await app.drawDigit();
+    await app.enterDigit(0);
     expect(app.lastSpoken, 'Amount 100');
     expect(find.text('₹ 100'), findsOneWidget);
     await app.wait(5);
@@ -192,7 +195,7 @@ void main() {
     expect(app.lastSpoken, 'Enter pin. Draw one digit at a time');
 
     for (var i = 1; i <= 4; i++) {
-      await app.drawDigit();
+      await app.enterDigit(i);
       expect(app.speech.spoken, contains('Digit $i entered'));
     }
     expect(find.text('●  ●  ●  ●'), findsOneWidget);
@@ -220,7 +223,7 @@ void main() {
     await app.open();
     await app.goToPin();
     app.speech.spoken.clear();
-    await app.drawDigit();
+    await app.enterDigit(7);
     expect(find.text('●  ○  ○  ○'), findsOneWidget);
     expect(app.speech.spoken, ['Digit 1 entered']);
     expect(app.tester.widget<DrawingPad>(find.byType(DrawingPad)).showInk, isFalse);
@@ -241,18 +244,15 @@ void main() {
   journey('swipe left re-enters; a double tap does not lose the confirm step', (app) async {
     await app.open();
     await app.goToAmount();
-    await app.drawDigit();
+    await app.enterDigit(5);
     await app.wait(5);
     await app.swipeLeft();
     expect(app.lastSpoken, 'Amount cleared. Draw the amount');
     expect(find.text('₹ 0'), findsOneWidget);
 
-    // The mock recogniser carries on with 0, 0, 1.
-    for (var i = 0; i < 3; i++) {
-      await app.drawDigit();
-    }
+    await app.enterDigits('2');
     await app.doubleTap();
-    expect(app.speech.spoken.last, 'Amount 1');
+    expect(app.speech.spoken.last, 'Amount 2', reason: 'the two taps are not two zeros');
     expect(app.haptics.buzzes.last, 'confirm');
     await app.wait(5);
     expect(app.lastSpoken, _confirmOrReenter);
@@ -349,21 +349,4 @@ void main() {
     await app.swipeRight(fromX: 5);
     expect(find.text('Amount Entry Screen'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
-
-  journey('the recogniser gets a cropped, black-on-white picture', (app) async {
-    final recognizer = InspectingRecognizer();
-    await app.open(recognizer: recognizer);
-    await app.goToAmount();
-    await app.drawDigit();
-    final image = recognizer.image!;
-    // Drawn 150 x 60, plus 34 of padding on every side, at 2.625 pixels per unit.
-    expect(image.width, closeTo((150 + 68) * 2.625, 2));
-    expect(image.height, closeTo((60 + 68) * 2.625, 2));
-    final bytes = await app.tester.runAsync(image.toByteData);
-    int red(double x, double y) =>
-        bytes!.getUint8(((y * 2.625).round() * image.width + (x * 2.625).round()) * 4);
-    expect(red(3, 3), 255, reason: 'background');
-    expect(red(34 + 50, 34), 0, reason: 'ink');
-    image.dispose();
-  });
 }

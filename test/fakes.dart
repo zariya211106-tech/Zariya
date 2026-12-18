@@ -60,4 +60,7 @@ class FakeHaptics implements Haptics {
 
   @override
   void reject() => buzzes.add('reject');
+
+  @override
+  void digitInput() => buzzes.add('digitInput');
 }
