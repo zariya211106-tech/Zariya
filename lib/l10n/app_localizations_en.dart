@@ -76,6 +76,9 @@ class AppStringsEn extends AppStrings {
   String get hintDraw => 'Draw anywhere, one digit at a time';
 
   @override
+  String get hintBraille => 'Braille: press all of a digit\'s dots at once';
+
+  @override
   String get hintReview => '←  Re-enter  Confirm  →';
 
   @override
@@ -203,6 +206,18 @@ class AppStringsEn extends AppStrings {
   String get vDrawClearer => 'Please draw a clearer digit';
 
   @override
+  String vAmountIntroBraille(String payee) {
+    return 'You are paying $payee. Enter the amount in braille, one digit at a time. Dots 1 and 2 are on the left half of the screen, dots 4 and 5 on the right';
+  }
+
+  @override
+  String get vAmountClearedBraille =>
+      'Amount cleared. Enter the amount in braille';
+
+  @override
+  String get vNotBrailleDigit => 'That is not a braille number. Try again';
+
+  @override
   String get vAuthenticateToContinue => 'Authenticate to continue';
 
   @override
@@ -220,6 +235,14 @@ class AppStringsEn extends AppStrings {
   @override
   String vPinProgress(int entered, int total) {
     return '$entered of $total digits entered. Draw the next digit';
+  }
+
+  @override
+  String get vEnterPinBraille => 'Enter pin in braille, one digit at a time';
+
+  @override
+  String vPinProgressBraille(int entered, int total) {
+    return '$entered of $total digits entered. Enter the next digit';
   }
 
   @override

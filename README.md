@@ -1,6 +1,6 @@
 # ZARIYA: Base App (Flutter, Android + iOS)
 
-ZARIYA is a UPI payment app for blind and low-vision users. You use it by **voice, swipes and drawing digits on the screen**, not by reading or tapping small buttons.
+ZARIYA is a UPI payment app for blind and low-vision users. You use it by **voice, swipes and entering digits by touch** (braille, or line crossing), not by reading or tapping small buttons.
 
 This is the Flutter version of the Kotlin Base App in the parent folder. It has the same screens, wording, gestures, timings and payment flow, from one codebase for Android and iOS.
 
@@ -32,10 +32,10 @@ In a debug build, everything the app says is also printed to the console, prefix
 ## The user journey
 
 ```
-Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─▶ Amount (draw digits)
+Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─▶ Amount (enter digits)
              │                                                        │ swipe right
              └─swipe left─▶ Voice Payment (placeholder)               ▼ (fingerprint)
-                                                                  PIN (draw 4 digits)
+                                                                  PIN (enter 4 digits)
                                                                       │ swipe right
                                                                       ▼
    Home ◀── Receipt ◀── Success ◀─────────────────────────────── Processing
@@ -47,8 +47,36 @@ Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─�
 
 - **Double tap** repeats the instructions on any screen.
 - **One short buzz:** the swipe was accepted. **Two buzzes:** it isn't available here.
-- **While drawing, swipes are off**, so the top bar of a "7" is ink, not a swipe. They come back when the app says "Swipe right to confirm or left to re-enter".
-- A digit is finished when you lift your finger for 0.7 s. After 4 s without drawing, the amount moves on to the confirm step.
+- **While entering digits, swipes are off**, so a stroke is part of a digit, not a swipe. They come back when the app says "Swipe right to confirm or left to re-enter".
+- After 4 s without a new digit, the amount moves on to the confirm step.
+
+### Entering digits
+
+Many blind users don't know how to draw digits, but many read braille, so there are two ways to enter digits. Choose one with `digitInput` in [`lib/core/di/app_container.dart`](lib/core/di/app_container.dart). The default is braille.
+
+**Braille (`DigitInputMethod.braille`).** Braille digits only use the top four dots of the cell (they are the letters a to j), so the screen is split into a 2 × 2 grid:
+
+```
+┌─────────┬─────────┐
+│  dot 1  │  dot 4  │
+├─────────┼─────────┤
+│  dot 2  │  dot 5  │
+└─────────┴─────────┘
+```
+
+| Digit | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Dots | 1 | 1 2 | 1 4 | 1 4 5 | 1 5 | 1 2 4 | 1 2 4 5 | 1 2 5 | 2 4 | 2 4 5 |
+
+- Press **all of a digit's dots at once**, then lift. Each finger buzzes as it lands. The digit is read when the last finger lifts.
+- Fingers that clearly sit apart are read **relative to each other**: two fingers one above the other on the left are dots 1 and 2 even if both land in the top half. Only when all fingers are in one column (or row) does the screen half decide which. A single finger uses its quarter.
+- A pattern that isn't a digit is spoken as "That is not a braille number". A press in which a finger slides is ignored.
+- A quick one-finger tap is held back for 0.4 s, in case it is the first half of a double tap (which repeats the instructions). To enter the same one-finger digit twice (1 and 1), leave a short pause.
+- The Amount screen marks where fingers are; the PIN screen never does.
+
+**Line crossing (`DigitInputMethod.lineCrossing`).** One touch is one digit: each crossing of an invisible horizontal line adds one and buzzes. A touch with no crossings is 0. The number of lines is `DrawingScreenState.crossingLineCount`.
+
+Neither method has been tried by blind users on a real phone yet. Things to check: whether TalkBack or VoiceOver, if switched on, take the multi-finger presses before the app sees them; and whether users prefer the phone flat on a table or held in both hands.
 
 ### Differences between Android and iPhone
 
@@ -74,7 +102,7 @@ lib/
     voice/                   speech queue (voice_guide), sentences (prompts), engine (speech_engine)
     gesture/                 swipe/double-tap recognition, vibrations
     security/                fingerprint / Face ID
-    ui/                      drawing pad, scanner frame, shared layouts and shapes
+    ui/                      digit pads (braille, line crossing), scanner frame, shared layouts and shapes
   l10n/app_en.arb            every spoken and displayed text
   scanner/                   the camera, and reading UPI QR codes
   mock/                      stand-ins for digit recognition and payment (and, in tests, the scanner)
@@ -102,7 +130,7 @@ test/
 **The scanner** ([`camera_qr_scanner.dart`](lib/scanner/camera_qr_scanner.dart)) uses the `mobile_scanner` package. The phone asks for the camera the first time the scanner opens. It accepts `upi://pay` codes only:
 
 - The payee name is read from the QR code itself and is **not verified** with the bank.
-- An amount inside the code is ignored; the user always draws it.
+- An amount inside the code is ignored; the user always enters it.
 - Bharat QR codes, which don't start with `upi://`, are reported as "not a payment QR code".
 - It gives no "move left / closer" guidance yet.
 
@@ -114,7 +142,7 @@ test/
 
 - Fingerprint or Face ID is required when the app opens and again before the PIN.
 - **If the phone has none set up, the app says so and continues without it**, as the Kotlin app does. Decide whether that is acceptable before handling real money.
-- The PIN is drawn without visible ink, shown only as ● ○, never spoken, kept in a byte buffer (never a String) and wiped after every attempt.
+- The PIN is entered without showing ink or finger positions, shown only as ● ○, never spoken, kept in a byte buffer (never a String) and wiped after every attempt.
 - A payment can't be left while it is processing. Payment data is cleared on returning Home.
 - Android backups are off.
 

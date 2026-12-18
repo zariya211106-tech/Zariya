@@ -26,6 +26,7 @@
 
   "payingLabel": "Paying:",
   "hintDraw": "Draw anywhere, one digit at a time",
+  "hintBraille": "Braille: press all of a digit's dots at once",
   "hintReview": "←  Re-enter  Confirm  →",
 
   "voiceBody": "Voice payment is coming soon.",
@@ -73,6 +74,10 @@
   "vAmountCleared": "Amount cleared. Draw the amount",
   "vNoAmount": "No amount entered yet",
   "vDrawClearer": "Please draw a clearer digit",
+  "vAmountIntroBraille": "You are paying {payee}. Enter the amount in braille, one digit at a time. Dots 1 and 2 are on the left half of the screen, dots 4 and 5 on the right",
+  "@vAmountIntroBraille": { "placeholders": { "payee": { "type": "String" } } },
+  "vAmountClearedBraille": "Amount cleared. Enter the amount in braille",
+  "vNotBrailleDigit": "That is not a braille number. Try again",
   "vAuthenticateToContinue": "Authenticate to continue",
   "vAuthCancelledAmount": "Authentication cancelled. Swipe right to try again or left to re-enter",
 
@@ -81,6 +86,9 @@
   "@vDigitEntered": { "placeholders": { "count": { "type": "int" } } },
   "vPinProgress": "{entered} of {total} digits entered. Draw the next digit",
   "@vPinProgress": { "placeholders": { "entered": { "type": "int" }, "total": { "type": "int" } } },
+  "vEnterPinBraille": "Enter pin in braille, one digit at a time",
+  "vPinProgressBraille": "{entered} of {total} digits entered. Enter the next digit",
+  "@vPinProgressBraille": { "placeholders": { "entered": { "type": "int" }, "total": { "type": "int" } } },
   "vPinComplete": "Pin complete. Swipe right to confirm or left to re-enter",
   "vPinCleared": "Pin cleared. Please enter again",
 
