@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:zariya_contracts/zariya_contracts.dart';
 
-import '../../core/di/app_container.dart';
 import '../../core/security/biometric_gate.dart';
 import '../../core/ui/screen_base.dart';
 import 'drawing_screen.dart';
@@ -24,8 +23,6 @@ class _AmountScreenState extends DrawingScreenState<AmountScreen> {
   late String _digits = entry.amount == null ? '' : '${entry.amount!.rupees}';
   int get _rupees => int.tryParse(_digits) ?? 0;
 
-  @override
-  DigitField get field => DigitField.amount;
   @override
   String get title => prompts.strings.titleAmount;
   @override

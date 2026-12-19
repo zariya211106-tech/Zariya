@@ -21,6 +21,8 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
   QrScanner? _scanner;
   bool _askingPermission = false;
   bool _permissionDenied = false;
+  bool _invalidQrRetryPending = false;
+  Timer? _invalidQrRetryTimer;
 
   @override
   String announcement() => _permissionDenied ? prompts.scanPermissionNeeded() : prompts.scan();
@@ -31,19 +33,37 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
   @override
   void onResume() {
     super.onResume();
-    unawaited(_startScanning());
+    if (_invalidQrRetryPending) {
+      _scheduleInvalidQrRetry();
+    } else {
+      unawaited(_startScanning());
+    }
   }
 
   @override
   void onPause() {
-    _scanner?.stop();
-    _scanner = null;
+    if (!(_scanner?.retainsSessionWhenHostPauses ?? false)) {
+      _scanner?.stop();
+      _scanner = null;
+    }
   }
 
   @override
   void dispose() {
+    _invalidQrRetryTimer?.cancel();
     _scanner?.stop(); // the app is closing: release the camera
     super.dispose();
+  }
+
+  void _scheduleInvalidQrRetry() {
+    if (_invalidQrRetryTimer != null) return;
+    // Let Android finish closing the previous camera activity and restore its host first.
+    _invalidQrRetryTimer = Timer(const Duration(milliseconds: 500), () {
+      _invalidQrRetryTimer = null;
+      if (!mounted || !isResumed) return; // onResume will schedule it again
+      _invalidQrRetryPending = false;
+      unawaited(_startScanning());
+    });
   }
 
   Future<void> _startScanning() async {
@@ -82,6 +102,16 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
   @override
   void onScanError(ScanError error) {
     if (_scanner != null) voice.say(prompts.scanError(error));
+    if (error == ScanError.cancelled) flow.back();
+    if (error == ScanError.invalidQr && mounted) {
+      // The Android scanner is a one-shot activity. It has already closed after decoding this
+      // QR, so retrying on this screen must create a new scanner (and camera activity). Defer
+      // relaunch until the host has resumed and Android has released the previous camera.
+      _scanner?.stop();
+      setState(() => _scanner = null);
+      _invalidQrRetryPending = true;
+      if (isResumed) _scheduleInvalidQrRetry();
+    }
   }
 
   @override

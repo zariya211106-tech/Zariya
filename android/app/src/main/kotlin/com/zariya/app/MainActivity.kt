@@ -6,6 +6,8 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import com.zariya.app.camera.GuidedScanActivity
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -15,6 +17,21 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
 
     private lateinit var channel: MethodChannel
+    private lateinit var scannerChannel: MethodChannel
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
+        val data = activityResult.data
+        if (activityResult.resultCode == RESULT_OK && data != null) {
+            scannerChannel.invokeMethod(
+                "guidedScanResult",
+                mapOf(
+                    "qr" to data.getStringExtra(GuidedScanActivity.EXTRA_QR),
+                    "merchantName" to data.getStringExtra(GuidedScanActivity.EXTRA_MERCHANT_NAME),
+                ),
+            )
+        } else {
+            scannerChannel.invokeMethod("guidedScanCancelled", null)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +47,16 @@ class MainActivity : FlutterFragmentActivity() {
                 "closeApp" -> {
                     result.success(null)
                     finish()
+                }
+                else -> result.notImplemented()
+            }
+        }
+        scannerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zariya.app/scanner")
+        scannerChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "startGuidedScan" -> {
+                    scanLauncher.launch(android.content.Intent(this, GuidedScanActivity::class.java))
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }

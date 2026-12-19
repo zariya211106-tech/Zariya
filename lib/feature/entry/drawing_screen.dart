@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:zariya_contracts/zariya_contracts.dart';
 
-import '../../core/di/app_container.dart';
+import '../../core/gesture/swipe_detector.dart';
 import '../../core/ui/drawing_pad.dart';
 import '../../core/ui/parts.dart';
 import '../../core/ui/screen_base.dart';
@@ -14,9 +12,8 @@ enum EntryMode { drawing, review }
 
 /// Shared behaviour of the Amount and PIN screens:
 ///
-///  DRAWING: the user draws digits anywhere on screen, one at a time. Swipes are off (a
-///           horizontal stroke is part of a digit, not a swipe). Each digit is sent to the
-///           [DigitRecognizer] and the result is spoken.
+///  DRAWING: one touch is one digit. Each side-to-side crossing of an invisible horizontal line
+///           increments the digit; a touch with no crossings is zero.
 ///  REVIEW:  reached when input is complete, or after a pause in drawing. Drawing is off;
 ///           "Swipe right to confirm or left to re-enter".
 abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenState<T> {
@@ -26,19 +23,13 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   late EntryMode _mode;
   EntryMode get mode => _mode;
 
-  late final DigitRecognizer _recognizer;
   Timer? _idleReview;
+  Timer? _pendingTap;
+  int _pendingTapCount = 0;
 
-  /// Recognition is asynchronous, so digits are handled strictly one after the other.
-  Future<void> _recognition = Future.value();
+  /// Change this single value while experimenting with the invisible thresholds.
+  static int crossingLineCount = 7;
 
-  /// Changes whenever the input is cleared; results for older drawings are then ignored.
-  int _session = 0;
-
-  /// Counts touches, so a late result never starts the idle timer while the user is drawing.
-  int _touches = 0;
-
-  DigitField get field;
   String get title;
   IconData get bottomIcon;
   bool get showInk;
@@ -65,6 +56,17 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   bool get swipesEnabled => _mode == EntryMode.review;
 
   @override
+  bool onGesture(Gesture gesture) {
+    if (gesture == Gesture.doubleTap) {
+      _pendingTap?.cancel();
+      _pendingTap = null;
+      _pendingTapCount = 0;
+      _startIdleTimer();
+    }
+    return super.onGesture(gesture);
+  }
+
+  @override
   ScreenAction? get leftAction => swipesEnabled ? _reenter : null;
 
   @override
@@ -73,52 +75,80 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   @override
   void initState() {
     super.initState();
-    _recognizer = services.digitRecognizerFactory(field);
     _mode = isComplete || (reviewWhenIdle && hasInput) ? EntryMode.review : EntryMode.drawing;
+  }
+
+  @override
+  void onResume() {
+    super.onResume();
+    if (_pendingTapCount > 0) {
+      _pendingTap = Timer(const Duration(milliseconds: 400), _flushPendingTaps);
+    } else {
+      _startIdleTimer();
+    }
+  }
+
+  @override
+  void onPause() {
+    _pendingTap?.cancel();
+    _pendingTap = null;
+    _idleReview?.cancel();
+    super.onPause();
   }
 
   @override
   void onLeave() {
     _idleReview?.cancel();
-    _session++;
+    _pendingTap?.cancel();
+    _pendingTapCount = 0;
   }
 
   @override
   void dispose() {
     _idleReview?.cancel();
-    _session++;
-    unawaited(_recognition.whenComplete(_recognizer.close));
+    _pendingTap?.cancel();
     super.dispose();
   }
 
-  void _onDigitDrawn(ui.Image image) {
-    final session = _session;
-    final touches = _touches;
-    _recognition = _recognition.then((_) async {
-      int? digit;
-      try {
-        if (session == _session) digit = await _recognizer.recognize(image);
-      } catch (e) {
-        debugPrint('Digit recogniser failed: $e'); // treated as "not recognised"
-      } finally {
-        image.dispose();
-      }
-      if (mounted && session == _session && _mode == EntryMode.drawing) {
-        _handleDigit(digit, stillIdle: touches == _touches);
-      }
-    });
+  void _onTouchStarted() {
+    _pendingTap?.cancel();
+    _pendingTap = null;
+    _idleReview?.cancel();
   }
 
-  void _handleDigit(int? digit, {required bool stillIdle}) {
+  void _onDigitDrawn(int? digit, bool wasTap) {
+    if (wasTap) {
+      _pendingTapCount++;
+      _pendingTap = Timer(const Duration(milliseconds: 400), _flushPendingTaps);
+      return;
+    }
+    _flushPendingTaps();
+    _handleDigit(digit);
+  }
+
+  void _onTouchCancelled() => _flushPendingTaps();
+
+  void _flushPendingTaps() {
+    _pendingTap?.cancel();
+    _pendingTap = null;
+    final tapCount = _pendingTapCount;
+    _pendingTapCount = 0;
+    for (var i = 0; i < tapCount && mounted && _mode == EntryMode.drawing; i++) {
+      _handleDigit(0);
+    }
+  }
+
+  void _handleDigit(int? digit) {
+    if (!mounted || _mode != EntryMode.drawing) return;
     if (digit == null || digit < 0 || digit > 9) {
       voice.say(prompts.drawClearer());
-      if (stillIdle) _startIdleTimer();
+      _startIdleTimer();
       return;
     }
     setState(() => onDigit(digit));
     if (isComplete) {
       _enterReview();
-    } else if (stillIdle) {
+    } else {
       _startIdleTimer();
     }
   }
@@ -137,7 +167,9 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
 
   /// Swipe left in REVIEW mode: clear and draw again.
   bool _reenter() {
-    _session++;
+    _pendingTap?.cancel();
+    _pendingTap = null;
+    _pendingTapCount = 0;
     setState(() {
       clearInput();
       _mode = EntryMode.drawing;
@@ -151,40 +183,40 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
     final s = prompts.strings;
     final payee = entry.payee;
     return ZariyaBackground(
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          TopBar(title),
-          if (payee != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: ShapeBox(
-                style: ShapeStyle.glass,
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  children: [
-                    Text(
-                      s.payingLabel,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        letterSpacing: 1.04,
-                        color: ZariyaColors.textMuted,
-                      ),
+          Column(
+            children: [
+              TopBar(title),
+              if (payee != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: ShapeBox(
+                    style: ShapeStyle.glass,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        Text(
+                          s.payingLabel,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            letterSpacing: 1.04,
+                            color: ZariyaColors.textMuted,
+                          ),
+                        ),
+                        Text(
+                          payee.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                      ],
                     ),
-                    Text(
-                      payee.name,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ExcludeSemantics(
+              Expanded(
+                child: ExcludeSemantics(
                   child: Column(
                     children: [
                       const SizedBox(height: 18),
@@ -209,20 +241,20 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
                     ],
                   ),
                 ),
-                DrawingPad(
-                  enabled: _mode == EntryMode.drawing,
-                  showInk: showInk,
-                  onTouchStarted: () {
-                    _touches++;
-                    _idleReview?.cancel();
-                  },
-                  // A tap (e.g. the double tap that repeats the instructions) must not cancel
-                  // the move to REVIEW for good, or there would be no way to confirm.
-                  onTouchWithoutInk: _startIdleTimer,
-                  onDigitDrawn: _onDigitDrawn,
-                ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          DrawingPad(
+            enabled: _mode == EntryMode.drawing,
+            showInk: showInk,
+            lineCount: crossingLineCount,
+            onTouchStarted: () {
+              services.haptics.digitInput();
+              _onTouchStarted();
+            },
+            onTouchCancelled: _onTouchCancelled,
+            onLineCrossed: services.haptics.digitInput,
+            onDigitDrawn: _onDigitDrawn,
           ),
         ],
       ),

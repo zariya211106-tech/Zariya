@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:zariya_contracts/zariya_contracts.dart';
 
-import '../../core/di/app_container.dart';
 import '../../core/ui/screen_base.dart';
 import 'drawing_screen.dart';
 
@@ -25,8 +24,6 @@ class _PinScreenState extends DrawingScreenState<PinScreen> {
   final _pin = Uint8List(_pinLength);
   int _count = 0;
 
-  @override
-  DigitField get field => DigitField.pin;
   @override
   String get title => prompts.strings.titlePin;
   @override

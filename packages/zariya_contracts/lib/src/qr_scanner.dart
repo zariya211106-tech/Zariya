@@ -8,6 +8,9 @@ import 'payment.dart';
 /// the screen is shown and [stop] when it is hidden. While scanning, [buildPreview] fills the
 /// screen behind the viewfinder frame.
 abstract class QrScanner {
+  /// True when a native scanner activity temporarily covers Flutter without ending the scan.
+  bool get retainsSessionWhenHostPauses => false;
+
   /// Whether every permission the scanner needs (e.g. camera) is already granted.
   Future<bool> hasPermissions() async => true;
 
@@ -39,6 +42,7 @@ enum ScanHint { moveLeft, moveRight, moveUp, moveDown, moveCloser, moveBack, hol
 
 enum ScanError {
   cameraUnavailable,
+  cancelled,
 
   /// For scanners that ask for the camera in [QrScanner.start] rather than in
   /// [QrScanner.requestPermissions].
