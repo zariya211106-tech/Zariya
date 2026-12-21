@@ -26,6 +26,8 @@
 
   "payingLabel": "Paying:",
   "hintDraw": "Draw anywhere, one digit at a time",
+  "directionInstructions": "Tap for zero. For one, draw a straight line. Without lifting, turn once for two, twice for three, and so on. Lift to enter the digit.",
+  "hintDirections": "Tap for 0. Count straight segments for 1–9.",
   "hintBraille": "Braille: press all of a digit's dots at once",
   "hintReview": "←  Re-enter  Confirm  →",
 

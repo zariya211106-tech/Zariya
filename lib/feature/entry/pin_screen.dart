@@ -38,6 +38,9 @@ class _PinScreenState extends DrawingScreenState<PinScreen> {
   @override
   String announcement() {
     if (mode == EntryMode.review) return prompts.pinComplete();
+    if (_count == 0 && directionChanges) {
+      return '${prompts.enterPin()}. ${prompts.strings.directionInstructions}';
+    }
     if (_count == 0) return braille ? prompts.enterPinBraille() : prompts.enterPin();
     return braille
         ? prompts.pinProgressBraille(_count, _pinLength)

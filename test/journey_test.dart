@@ -397,6 +397,37 @@ void main() {
     expect(find.text('Amount Entry Screen'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  journey('direction strokes and dots enter an amount and a masked PIN', (app) async {
+    await app.open(digitInput: DigitInputMethod.directionChanges);
+    await app.goToAmount();
+
+    Future<void> draw(int digit) async {
+      final gesture = await app.tester.startGesture(const Offset(140, 450));
+      for (var i = 0; i < digit; i++) {
+        await gesture.moveBy(Offset(i.isEven ? 50 : -50, 0));
+      }
+      await gesture.up();
+      await app.wait(0.6);
+    }
+
+    await draw(2);
+    await app.doubleTap();
+    await app.wait(0.6);
+    expect(find.text('₹ 2'), findsOneWidget);
+    await draw(0);
+    expect(find.text('₹ 20'), findsOneWidget);
+    await app.wait(5);
+    await app.swipeRight();
+    expect(app.tester.widget<DrawingPad>(find.byType(DrawingPad)).showInk, isFalse);
+    for (final digit in [0, 1, 3, 9]) {
+      await draw(digit);
+    }
+    expect(find.text('●  ●  ●  ●'), findsOneWidget);
+    await app.swipeRight();
+    await app.wait(2.5);
+    expect(find.text('Payment Successful!'), findsOneWidget);
+  });
+
   group('braille', () {
     const braille = DigitInputMethod.braille;
 

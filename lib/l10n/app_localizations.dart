@@ -223,6 +223,14 @@ abstract class AppStrings {
   /// **'Draw anywhere, one digit at a time'**
   String get hintDraw;
 
+  /// In en, this message translates to:
+  /// **'Tap for zero. For one, draw a straight line. Without lifting, turn once for two, twice for three, and so on. Lift to enter the digit.'**
+  String get directionInstructions;
+
+  /// In en, this message translates to:
+  /// **'Tap for 0. Count straight segments for 1–9.'**
+  String get hintDirections;
+
   /// No description provided for @hintBraille.
   ///
   /// In en, this message translates to:

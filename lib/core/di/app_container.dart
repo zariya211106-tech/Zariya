@@ -21,6 +21,9 @@ enum DigitInputMethod {
 
   /// One touch per digit: each crossing of an invisible horizontal line adds one.
   lineCrossing,
+
+  /// Count straight segments in one continuous stroke.
+  directionChanges,
 }
 
 /// The single place where services are wired together.
@@ -34,7 +37,9 @@ class AppContainer {
     VoiceGuide? voiceGuide,
     BiometricGate? biometric,
     this.haptics = const Haptics(),
-    this.digitInput = DigitInputMethod.braille,
+    this.digitInput = const bool.fromEnvironment('ZARIYA_DIRECTION_INPUT')
+        ? DigitInputMethod.directionChanges
+        : DigitInputMethod.braille,
     this.qrScannerFactory = _qrScanner,
     this.digitRecognizerFactory = _digitRecognizer,
     this.paymentGateway = _paymentGateway,

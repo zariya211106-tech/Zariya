@@ -235,6 +235,7 @@ class _MainShellState extends State<MainShell>
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _onPointerDown,
+        onPointerMove: (event) => _swipes.onMove(event.localPosition),
         onPointerUp: _onPointerUp,
         onPointerCancel: _onPointerCancel,
         child: Stack(

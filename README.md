@@ -1,6 +1,6 @@
 # ZARIYA: Base App (Flutter, Android + iOS)
 
-ZARIYA is a UPI payment app for blind and low-vision users. You use it by **voice, swipes and entering digits by touch** (braille, or line crossing), not by reading or tapping small buttons.
+ZARIYA is a UPI payment app for blind and low-vision users. You use it by **voice, swipes and entering digits by touch** (braille, line crossing, or direction changes), not by reading or tapping small buttons.
 
 This is the Flutter version of the Kotlin Base App in the parent folder. It has the same screens, wording, gestures, timings and payment flow, from one codebase for Android and iOS.
 
@@ -52,7 +52,7 @@ Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─�
 
 ### Entering digits
 
-Many blind users don't know how to draw digits, but many read braille, so there are two ways to enter digits. Choose one with `digitInput` in [`lib/core/di/app_container.dart`](lib/core/di/app_container.dart). The default is braille.
+Many blind users don't know how to draw digits, but many read braille, so there are three ways to enter digits. Choose one with `digitInput` in [`lib/core/di/app_container.dart`](lib/core/di/app_container.dart). The default is braille.
 
 **Braille (`DigitInputMethod.braille`).** Braille digits only use the top four dots of the cell (they are the letters a to j), so the screen is split into a 2 × 2 grid:
 
@@ -73,6 +73,8 @@ Many blind users don't know how to draw digits, but many read braille, so there 
 - A pattern that isn't a digit is spoken as "That is not a braille number". A press in which a finger slides is ignored.
 - A quick one-finger tap is held back for 0.4 s, in case it is the first half of a double tap (which repeats the instructions). To enter the same one-finger digit twice (1 and 1), leave a short pause.
 - The Amount screen marks where fingers are; the PIN screen never does.
+
+**Direction changes (`DigitInputMethod.directionChanges`).** Run `flutter run --dart-define=ZARIYA_DIRECTION_INPUT=true` to use it for both amount and PIN. Tap for zero. For 1–9, keep one finger down and draw that many straight segments, turning between them. An L is 2 and a Z is 3. Each accepted segment buzzes. Use distinct turns (about 60 degrees or more). Lift to finish. More than nine segments prompts a retry. To enter two zeros in a row, pause half a second between taps. A quick double tap repeats the instructions. PIN strokes stay hidden.
 
 **Line crossing (`DigitInputMethod.lineCrossing`).** One touch is one digit: each crossing of an invisible horizontal line adds one and buzzes. A touch with no crossings is 0. The number of lines is `DrawingScreenState.crossingLineCount`.
 
@@ -102,7 +104,7 @@ lib/
     voice/                   speech queue (voice_guide), sentences (prompts), engine (speech_engine)
     gesture/                 swipe/double-tap recognition, vibrations
     security/                fingerprint / Face ID
-    ui/                      digit pads (braille, line crossing), scanner frame, shared layouts and shapes
+    ui/                      digit pads (braille, line crossing, direction changes), scanner frame, shared layouts and shapes
   l10n/app_en.arb            every spoken and displayed text
   scanner/                   the camera, and reading UPI QR codes
   mock/                      stand-ins for digit recognition and payment (and, in tests, the scanner)

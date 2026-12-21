@@ -15,6 +15,7 @@ enum EntryMode { drawing, review }
 /// Shared behaviour of the Amount and PIN screens:
 ///
 ///  DRAWING: digits are entered one at a time, by the app's [DigitInputMethod]:
+///           - direction changes: a dot is zero, otherwise count straight segments;
 ///           - braille: one press of up to four fingers spells a digit (see [BraillePad]);
 ///           - line crossing: one touch is one digit. Each crossing of an invisible horizontal
 ///             line increments the digit; a touch with no crossings is zero.
@@ -39,6 +40,8 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   String get title;
   IconData get bottomIcon;
   bool get showInk;
+
+  bool get directionChanges => services.digitInput == DigitInputMethod.directionChanges;
 
   bool get braille => services.digitInput == DigitInputMethod.braille;
 
@@ -246,7 +249,11 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
                         child: Text(
                           _mode == EntryMode.review
                               ? s.hintReview
-                              : (braille ? s.hintBraille : s.hintDraw),
+                              : switch (services.digitInput) {
+                                  DigitInputMethod.directionChanges => s.hintDirections,
+                                  DigitInputMethod.braille => s.hintBraille,
+                                  DigitInputMethod.lineCrossing => s.hintDraw,
+                                },
                           style: const TextStyle(fontSize: 15, color: ZariyaColors.textSecondary),
                         ),
                       ),
@@ -271,6 +278,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
             DrawingPad(
               enabled: _mode == EntryMode.drawing,
               showInk: showInk,
+              countDirections: directionChanges,
               lineCount: crossingLineCount,
               onTouchStarted: () {
                 services.haptics.digitInput();

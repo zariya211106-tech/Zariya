@@ -76,6 +76,12 @@ class AppStringsEn extends AppStrings {
   String get hintDraw => 'Draw anywhere, one digit at a time';
 
   @override
+  String get directionInstructions => 'Tap for zero. For one, draw a straight line. Without lifting, turn once for two, twice for three, and so on. Lift to enter the digit.';
+
+  @override
+  String get hintDirections => 'Tap for 0. Count straight segments for 1–9.';
+
+  @override
   String get hintBraille => 'Braille: press all of a digit\'s dots at once';
 
   @override

@@ -37,6 +37,9 @@ class _AmountScreenState extends DrawingScreenState<AmountScreen> {
     if (mode == EntryMode.review) return prompts.amountReview(_rupees);
     if (_digits.isEmpty) {
       final payee = entry.payee?.name ?? '';
+      if (directionChanges) {
+        return '${prompts.amountIntro(payee)}. ${prompts.strings.directionInstructions}';
+      }
       return braille ? prompts.amountIntroBraille(payee) : prompts.amountIntro(payee);
     }
     return prompts.amountValue(_rupees);

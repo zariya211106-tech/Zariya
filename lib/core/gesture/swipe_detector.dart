@@ -61,6 +61,7 @@ class SwipeDetector {
 
   bool _tracking = false;
   bool _multiTouch = false;
+  bool _withinTapRadius = true;
   Offset _down = Offset.zero;
   int _downTime = 0;
 
@@ -69,9 +70,15 @@ class SwipeDetector {
 
   void onDown(Offset position, int timeMs) {
     _tracking = true;
+    _withinTapRadius = true;
     _multiTouch = false;
     _down = position;
     _downTime = timeMs;
+  }
+
+  // A stroke may travel out and back, ending exactly where it started.
+  void onMove(Offset position) {
+    if ((position - _down).distance > config.maxTapMovement) _withinTapRadius = false;
   }
 
   /// A second finger touched the screen: this touch sequence can no longer be a gesture.
@@ -99,7 +106,7 @@ class SwipeDetector {
       return travel.dx > 0 ? Gesture.swipeRight : Gesture.swipeLeft;
     }
 
-    if (travel.distance <= config.maxTapMovement && duration <= config.maxTapDurationMs) {
+    if (_withinTapRadius && travel.distance <= config.maxTapMovement && duration <= config.maxTapDurationMs) {
       final lastUp = _lastTapUpTime;
       final isSecondTap =
           lastUp != null &&
