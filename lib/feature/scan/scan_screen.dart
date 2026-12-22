@@ -6,6 +6,7 @@ import 'package:zariya_contracts/zariya_contracts.dart';
 import '../../core/ui/scan_frame_overlay.dart';
 import '../../core/ui/screen_base.dart';
 import '../../core/ui/shapes.dart';
+import '../../scanner/upi_qr.dart';
 
 /// Full-screen scanner (dark mask + white frame). This screen owns only the UI, permissions and
 /// voice; detection itself is entirely inside the [QrScanner] plug-in.
@@ -19,6 +20,10 @@ class ScanScreen extends ZariyaScreen {
 class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanListener {
   /// The running scanner, or null when not scanning.
   QrScanner? _scanner;
+
+  /// The scanner about to start. Made before the screen announces itself, to learn whether
+  /// it speaks for itself ([QrScanner.speaksInstructions]).
+  QrScanner? _next;
   bool _askingPermission = false;
   bool _permissionDenied = false;
   bool _invalidQrRetryPending = false;
@@ -32,6 +37,7 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
 
   @override
   void onResume() {
+    if (_scanner == null) _next ??= services.qrScannerFactory();
     super.onResume();
     if (_invalidQrRetryPending) {
       _scheduleInvalidQrRetry();
@@ -55,6 +61,15 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
     super.dispose();
   }
 
+  /// Quiet when the scanner speaks the instructions itself, unless asked to repeat them or the
+  /// camera can't open.
+  @override
+  void announce({bool force = false}) {
+    final scannerSpeaks = (_scanner ?? _next)?.speaksInstructions ?? false;
+    if (scannerSpeaks && !force && !_permissionDenied) return;
+    super.announce(force: force);
+  }
+
   void _scheduleInvalidQrRetry() {
     if (_invalidQrRetryTimer != null) return;
     // Let Android finish closing the previous camera activity and restore its host first.
@@ -68,7 +83,9 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
 
   Future<void> _startScanning() async {
     if (_askingPermission) return;
-    final scanner = services.qrScannerFactory();
+    final scanner = _next ?? services.qrScannerFactory();
+    _next = null;
+    scanner.speech = ScannerSpeech(intro: prompts.scan(), notPaymentQr: prompts.notPaymentQr());
     if (!await scanner.hasPermissions()) {
       if (_permissionDenied || !isResumed) return;
       _askingPermission = true;
@@ -96,7 +113,8 @@ class _ScanScreenState extends ZariyaScreenState<ScanScreen> implements QrScanLi
   void onPayeeDetected(Payee payee) {
     if (_scanner == null) return;
     services.haptics.confirm();
-    flow.onPayeeScanned(payee); // leaving this screen stops the scanner
+    // A QR code that carries the amount goes straight to the PIN. Leaving stops the scanner.
+    flow.onPayeeScanned(payee, amount: upiQrAmount(payee.rawQr));
   }
 
   @override

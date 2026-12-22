@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zariya/scanner/upi_qr.dart';
+import 'package:zariya_contracts/zariya_contracts.dart';
 
 void main() {
   test('reads the payee of a UPI code', () {
@@ -41,6 +42,23 @@ void main() {
       'upi://pay?pa=two@at@signs',
     ]) {
       expect(parseUpiQr(text), isNull, reason: text);
+    }
+  });
+
+  test('reads the amount a QR code asks for', () {
+    Money? amount(String am) => upiQrAmount('upi://pay?pa=dmart@okhdfc&pn=DMart&am=$am&cu=INR');
+    expect(amount('10000'), Money.ofRupees(10000));
+    expect(amount('10000.00'), Money.ofRupees(10000));
+    expect(amount('49.5'), Money(4950));
+    expect(amount('0.75'), Money(75));
+  });
+
+  test('no amount, or one that is not a plain positive amount, is typed in by hand', () {
+    expect(upiQrAmount('upi://pay?pa=dmart@okhdfc&pn=DMart'), isNull);
+    expect(upiQrAmount(null), isNull);
+    expect(upiQrAmount('https://example.com/?am=100'), isNull);
+    for (final am in ['', '0', '0.00', '-5', '1e3', '12.345', 'abc', '1,000', '1000001']) {
+      expect(upiQrAmount('upi://pay?pa=dmart@okhdfc&am=$am'), isNull, reason: am);
     }
   });
 }

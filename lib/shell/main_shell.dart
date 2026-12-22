@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/di/app_container.dart';
 import '../core/flow/payment_flow.dart';
+import '../core/gesture/sos_gesture_detector.dart';
 import '../core/gesture/swipe_detector.dart';
 import '../core/platform.dart';
 import '../core/ui/screen_base.dart';
@@ -22,6 +23,8 @@ import '../feature/voicepay/voice_payment_screen.dart';
 /// Hosts the whole journey. Responsibilities:
 ///  - show the current [Screen] from the flow, sliding in the direction of travel;
 ///  - recognise swipes / double taps anywhere on screen and route them to the visible screen;
+///  - recognise the hidden SOS gesture (three taps, then hold) on every screen and send the
+///    alert silently;
 ///  - tell screens when they are showing, and silence speech in the background;
 ///  - map the system back button onto the flow.
 class MainShell extends StatefulWidget {
@@ -62,6 +65,7 @@ class _MainShellState extends State<MainShell>
   DateTime _lastNavigationAt = DateTime(0);
 
   final _swipes = SwipeDetector(SwipeConfig.forWidth(0));
+  late final _sosGesture = SosGestureDetector(onSos: _onSos, onLongHold: _onLongHold);
   final Set<int> _pointers = {};
   Offset _downAt = Offset.zero;
 
@@ -86,6 +90,7 @@ class _MainShellState extends State<MainShell>
 
   @override
   void dispose() {
+    _sosGesture.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _slide.dispose();
     _transition.dispose();
@@ -140,6 +145,8 @@ class _MainShellState extends State<MainShell>
   /// Gestures are detected from the raw touches, so a swipe works no matter where it starts.
   /// Flutter cancels a tap once the finger moves, so a swipe never also "clicks" a button.
   void _onPointerDown(PointerDownEvent event) {
+    _sosGesture.onDown(event.pointer, event.position, event.timeStamp.inMilliseconds);
+    _page.key.currentState?.onAnyPointerDown();
     _pointers.add(event.pointer);
     if (_pointers.length > 1) {
       _swipes.onExtraPointer();
@@ -149,12 +156,17 @@ class _MainShellState extends State<MainShell>
     }
   }
 
+  void _onPointerMove(PointerMoveEvent event) =>
+      _sosGesture.onMove(event.pointer, event.position);
+
   void _onPointerCancel(PointerCancelEvent event) {
+    _sosGesture.onCancel(event.pointer);
     _pointers.remove(event.pointer);
     _swipes.onCancel();
   }
 
   void _onPointerUp(PointerUpEvent event) {
+    _sosGesture.onUp(event.pointer, event.position, event.timeStamp.inMilliseconds);
     _pointers.remove(event.pointer);
     if (_pointers.isNotEmpty) return;
     final gesture = _swipes.onUp(event.localPosition, event.timeStamp.inMilliseconds);
@@ -175,6 +187,24 @@ class _MainShellState extends State<MainShell>
   void _backFromEdge(Gesture gesture) {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
     if (gesture == Gesture.swipeRight && _downAt.dx <= _edgeWidth) _buzz(accepted: _flow.back());
+  }
+
+  /// The hidden SOS gesture. Nothing is said or shown, so whoever is watching can't tell; one
+  /// ordinary buzz tells the user the alert is on its way (none if no contact is set up).
+  void _onSos() {
+    _swipes.onCancel(); // the held touch is not a swipe or a tap
+    _page.key.currentState?.discardTouch();
+    final services = widget.services;
+    unawaited(
+      services.sos.trigger().then((sent) {
+        if (sent) services.haptics.confirm();
+      }),
+    );
+  }
+
+  void _onLongHold() {
+    final screen = _page.key.currentState;
+    if (screen != null && screen.isResumed) screen.onLongHold();
   }
 
   void _buzz({required bool accepted}) {
@@ -235,6 +265,7 @@ class _MainShellState extends State<MainShell>
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
         onPointerUp: _onPointerUp,
         onPointerCancel: _onPointerCancel,
         child: Stack(

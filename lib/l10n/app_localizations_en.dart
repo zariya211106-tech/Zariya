@@ -122,6 +122,26 @@ class AppStringsEn extends AppStrings {
   String get vHome => 'Swipe right to scan QR. Swipe left for voice payment';
 
   @override
+  String get vSosSetupHint =>
+      'To choose an emergency contact, press and hold the screen for 2 seconds';
+
+  @override
+  String get vSosChooseContact => 'Choose your emergency contact';
+
+  @override
+  String vSosContactSet(String name) {
+    return 'Emergency contact set to $name. In an emergency, tap the screen 3 times quickly, then keep your finger down. One buzz means the alert has been sent with your location. Nothing is said or shown, so nobody near you will know';
+  }
+
+  @override
+  String vSosContactSetNoSms(String name) {
+    return 'Emergency contact set to $name, but SMS permission was not given, so alerts cannot be sent. Press and hold the screen again to allow it';
+  }
+
+  @override
+  String get vSosNoContact => 'No contact chosen';
+
+  @override
   String get vAuthFailed => 'Authentication failed';
 
   @override
@@ -150,6 +170,10 @@ class AppStringsEn extends AppStrings {
   @override
   String get vScanErrorInvalid =>
       'This is not a payment QR code. Keep scanning, or swipe left to cancel';
+
+  @override
+  String get vNotPaymentQr =>
+      'This is not a payment QR code. Point the camera at a payment QR code, or press back to cancel';
 
   @override
   String get hintMoveLeft => 'Move left';
@@ -211,6 +235,11 @@ class AppStringsEn extends AppStrings {
 
   @override
   String get vEnterPin => 'Enter pin. Draw one digit at a time';
+
+  @override
+  String vPayingFixedAmount(String money, String payee) {
+    return 'You are paying $money to $payee.';
+  }
 
   @override
   String vDigitEntered(int count) {

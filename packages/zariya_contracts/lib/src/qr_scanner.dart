@@ -11,6 +11,14 @@ abstract class QrScanner {
   /// True when a native scanner activity temporarily covers Flutter without ending the scan.
   bool get retainsSessionWhenHostPauses => false;
 
+  /// True when the scanner speaks its own instructions, e.g. a native camera screen that
+  /// covers Flutter (which can't speak while it is hidden). The scan screen then stays quiet and
+  /// hands its sentences over in [speech] instead.
+  bool get speaksInstructions => false;
+
+  /// What a scanner that [speaksInstructions] says. Set before [start].
+  ScannerSpeech speech = const ScannerSpeech();
+
   /// Whether every permission the scanner needs (e.g. camera) is already granted.
   Future<bool> hasPermissions() async => true;
 
@@ -50,4 +58,15 @@ enum ScanError {
 
   /// A QR code was read but it is not a UPI payment code.
   invalidQr,
+}
+
+/// Sentences for scanners that speak for themselves (see [QrScanner.speaksInstructions]).
+class ScannerSpeech {
+  const ScannerSpeech({this.intro = '', this.notPaymentQr = ''});
+
+  /// Spoken once the camera is ready, e.g. "Point your camera at the QR code".
+  final String intro;
+
+  /// Spoken (and scanning goes on) when a QR code that is not a UPI payment code is read.
+  final String notPaymentQr;
 }

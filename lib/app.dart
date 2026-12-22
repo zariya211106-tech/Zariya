@@ -12,7 +12,8 @@ import 'shell/main_shell.dart';
 class ZariyaApp extends StatefulWidget {
   const ZariyaApp({super.key, required this.services});
 
-  static const splashDuration = Duration(seconds: 2);
+  /// Short, so the fingerprint prompt (asked for as soon as HOME shows) appears quickly.
+  static const splashDuration = Duration(milliseconds: 900);
 
   final AppContainer services;
 

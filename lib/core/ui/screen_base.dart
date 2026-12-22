@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../di/app_container.dart';
@@ -96,6 +98,8 @@ abstract class ZariyaScreenState<T extends ZariyaScreen> extends State<T> {
       case Gesture.swipeRight:
         return rightAction?.call() ?? false;
       case Gesture.doubleTap:
+        // MainShell sees the second tap lift before a button does: it must not press it.
+        _dropTap = true;
         announce(force: true);
         return true;
     }
@@ -115,14 +119,56 @@ abstract class ZariyaScreenState<T extends ZariyaScreen> extends State<T> {
   }
 
   /// Runs an action from a tap, with the same haptic feedback as a swipe.
+  ///
+  /// The action waits [tapDelay] and is dropped if another touch lands first, so the first taps
+  /// of a double tap or of the hidden SOS gesture never press a button.
   @protected
   void tap(ScreenAction? action) {
-    if (!isResumed) return;
-    if (action?.call() ?? false) {
-      services.haptics.confirm();
-    } else {
-      services.haptics.reject();
+    if (_dropTap) {
+      _dropTap = false;
+      return;
     }
+    if (!isResumed) return;
+    _pendingTapAction?.cancel();
+    _pendingTapAction = Timer(tapDelay, () {
+      _pendingTapAction = null;
+      if (!mounted || !isResumed) return;
+      if (action?.call() ?? false) {
+        services.haptics.confirm();
+      } else {
+        services.haptics.reject();
+      }
+    });
+  }
+
+  /// How long a tapped button waits for a second touch before acting.
+  static const tapDelay = Duration(milliseconds: 550);
+
+  Timer? _pendingTapAction;
+
+  /// The touch now in progress belongs to a gesture (double tap, SOS), so the button under it
+  /// must not react when it lifts.
+  bool _dropTap = false;
+
+  /// MainShell calls this for every finger that touches the screen.
+  void onAnyPointerDown() {
+    _pendingTapAction?.cancel();
+    _pendingTapAction = null;
+    _dropTap = false;
+  }
+
+  /// The hidden SOS gesture fired during the touch in progress: that touch, and the taps just
+  /// before it, must not count as input (digits, or the button under the finger).
+  @mustCallSuper
+  void discardTouch() => _dropTap = true;
+
+  /// One finger was held still for a while, with no taps just before (see SosGestureDetector).
+  void onLongHold() {}
+
+  @override
+  void dispose() {
+    _pendingTapAction?.cancel();
+    super.dispose();
   }
 
   @protected

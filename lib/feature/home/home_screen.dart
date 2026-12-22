@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/biometric_gate.dart';
+import '../../core/sos/sos_service.dart';
 import '../../core/ui/parts.dart';
 import '../../core/ui/screen_base.dart';
 import '../../core/ui/shapes.dart';
 
 /// The home screen. On app opening it asks for the fingerprint first ("Fingerprint required");
 /// swipes only work once the app is unlocked.
+///
+/// Holding one finger on the screen for 2 seconds chooses the SOS contact (see SosService).
 class HomeScreen extends ZariyaScreen {
   const HomeScreen({super.key, required super.services, required super.flow});
 
@@ -25,8 +28,29 @@ class _HomeScreenState extends ZariyaScreenState<HomeScreen> {
   String get announcementKey => _unlocked ? 'home' : 'homeLocked';
 
   @override
-  String announcement() =>
-      _unlocked ? _unlockMessage ?? prompts.home() : prompts.fingerprintRequired();
+  String announcement() {
+    if (!_unlocked) return prompts.fingerprintRequired();
+    final message = _unlockMessage ?? prompts.home();
+    return services.sos.contactName == null ? '$message. ${prompts.sosSetupHint()}' : message;
+  }
+
+  @override
+  void onLongHold() {
+    if (!_unlocked) return;
+    services.haptics.confirm();
+    voice.say(prompts.sosChooseContact());
+    unawaited(_chooseSosContact());
+  }
+
+  Future<void> _chooseSosContact() async {
+    final choice = await services.sos.pickContact();
+    if (!mounted) return;
+    voice.say(switch (choice) {
+      null => prompts.sosNoContact(),
+      SosContactChoice(canSend: false) => prompts.sosContactSetNoSms(choice.name),
+      _ => prompts.sosContactSet(choice.name),
+    });
+  }
 
   @override
   ScreenAction get leftAction => _unlocked ? flow.openVoicePayment : _retryUnlock;

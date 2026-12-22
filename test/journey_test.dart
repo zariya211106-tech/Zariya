@@ -1,5 +1,6 @@
 // Drives the real UI from splash to receipt with touches, as a user would. Only speech,
 // fingerprint and vibration are faked.
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,7 @@ class App {
   final speech = FakeSpeechEngine();
   final haptics = FakeHaptics();
   late FakeBiometricGate biometric;
+  late FakeSosService sos;
 
   String get lastSpoken => speech.spoken.last;
 
@@ -54,7 +56,9 @@ class App {
     FakeBiometricGate? biometric,
     PaymentGateway gateway = const MockPaymentGateway(),
     QrScanner Function() scanner = MockQrScanner.new,
+    FakeSosService? sos,
   }) async {
+    this.sos = sos ?? FakeSosService();
     await initializeDateFormatting();
     tester.view
       ..physicalSize = const Size(1080, 2400)
@@ -65,6 +69,7 @@ class App {
       prompts: Prompts(lookupAppStrings(const Locale('en'))),
       voiceGuide: VoiceGuide(speech),
       biometric: this.biometric,
+      sos: this.sos,
       haptics: haptics,
       paymentGateway: gateway,
       qrScannerFactory: scanner,
@@ -140,6 +145,29 @@ class App {
     await wait(5);
     await swipeRight();
     expect(find.text('PIN Entry Screen'), findsOneWidget);
+  }
+
+  Duration _now() => Duration(microseconds: clock.now().microsecondsSinceEpoch);
+
+  /// The hidden SOS gesture: three quick taps, then a fourth touch held still.
+  Future<void> secretSos({Offset at = const Offset(200, 700), double holdSeconds = 1.7}) async {
+    for (var i = 0; i < 3; i++) {
+      final gesture = await tester.createGesture();
+      await gesture.down(at, timeStamp: _now());
+      await tester.pump(const Duration(milliseconds: 80));
+      await gesture.up(timeStamp: _now());
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await holdFinger(at, holdSeconds);
+  }
+
+  /// One finger held still on the screen for [seconds], then lifted.
+  Future<void> holdFinger(Offset at, double seconds) async {
+    final gesture = await tester.createGesture();
+    await gesture.down(at, timeStamp: _now());
+    await wait(seconds);
+    await gesture.up(timeStamp: _now());
+    await wait(1);
   }
 
   Future<void> pay() async {
@@ -349,4 +377,86 @@ void main() {
     await app.swipeRight(fromX: 5);
     expect(find.text('Amount Entry Screen'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  group('hidden SOS', () {
+    journey('three taps and a hold sends the alert silently, and enters no digit', (app) async {
+      await app.open();
+      await app.goToAmount();
+      app.speech.spoken.clear();
+      app.haptics.buzzes.clear();
+      await app.secretSos();
+      expect(app.sos.alerts, 1);
+      // The first two taps are an ordinary double tap (one buzz); the alert adds one more.
+      expect(app.haptics.buzzes.where((b) => b == 'confirm'), hasLength(2));
+      expect(app.speech.spoken.where((s) => s.startsWith('Amount')), isEmpty, reason: 'no digit');
+      expect(app.speech.spoken.join(' ').toLowerCase(), isNot(contains('emergency')));
+      expect(app.speech.spoken.join(' '), isNot(contains('SOS')));
+      expect(find.text('₹ 0'), findsOneWidget);
+      // Entering digits goes on as normal afterwards.
+      await app.enterDigits('5');
+      expect(app.lastSpoken, 'Amount 5');
+    });
+
+    journey('works on the home screen, even on a button, without pressing it', (app) async {
+      await app.open();
+      await app.secretSos(at: app.tester.getCenter(find.text('Swipe Right\nto Scan QR')));
+      expect(app.sos.alerts, 1);
+      expect(find.text('Swipe Right\nto Scan QR'), findsOneWidget, reason: 'still on Home');
+    });
+
+    journey('a double tap on a button repeats the instructions without pressing it', (app) async {
+      await app.open();
+      final tile = app.tester.getCenter(find.text('Swipe Right\nto Scan QR'));
+      await app.tester.tapAt(tile);
+      await app.tester.tapAt(tile);
+      await app.wait(3);
+      expect(find.text('Swipe Right\nto Scan QR'), findsOneWidget);
+    });
+
+    journey('a button tapped once still works', (app) async {
+      await app.open();
+      await app.tester.tapAt(app.tester.getCenter(find.text('Swipe Right\nto Scan QR')));
+      await app.wait(5);
+      expect(find.text('Amount Entry Screen'), findsOneWidget);
+    });
+
+    journey('without a contact there is no buzz, and Home says how to choose one', (app) async {
+      await app.open(sos: FakeSosService(contact: null));
+      expect(
+        app.lastSpoken,
+        endsWith('To choose an emergency contact, press and hold the screen for 2 seconds'),
+      );
+      app.haptics.buzzes.clear();
+      await app.secretSos();
+      expect(app.sos.alerts, 1);
+      expect(app.haptics.buzzes, ['confirm'], reason: 'only the double tap buzzes, not the alert');
+    });
+
+    journey('holding a finger on Home chooses the contact', (app) async {
+      await app.open(sos: FakeSosService(contact: null, pickResult: 'Ravi'));
+      await app.holdFinger(const Offset(200, 700), 2.2);
+      expect(app.sos.picks, 1);
+      expect(app.speech.spoken, contains('Choose your emergency contact'));
+      expect(app.lastSpoken, startsWith('Emergency contact set to Ravi.'));
+    });
+  });
+
+  journey('a QR code with the amount goes straight to the PIN and says what is paid', (app) async {
+    await app.open(
+      scanner: () => MockQrScanner(
+        payee: const Payee(
+          vpa: 'dmart@okhdfc',
+          name: 'DMart',
+          rawQr: 'upi://pay?pa=dmart@okhdfc&pn=DMart&am=10000.00&cu=INR',
+        ),
+      ),
+    );
+    await app.swipeRight();
+    await app.wait(5);
+    expect(find.text('PIN Entry Screen'), findsOneWidget);
+    expect(app.lastSpoken, startsWith('You are paying 10000 rupees to DMart. Enter pin'));
+    await app.pay();
+    await app.wait(8);
+    expect(app.speech.spoken.join(' '), contains('10000 rupees'));
+  });
 }

@@ -26,12 +26,22 @@ class Prompts {
   String home() => strings.vHome;
   String authFailed() => strings.vAuthFailed;
   String authCancelledApp() => strings.vAuthCancelledApp;
+  // ---- hidden SOS (set up on the home screen; the alert itself is silent)
+  String sosSetupHint() => strings.vSosSetupHint;
+  String sosChooseContact() => strings.vSosChooseContact;
+  String sosContactSet(String name) => strings.vSosContactSet(name);
+  String sosContactSetNoSms(String name) => strings.vSosContactSetNoSms(name);
+  String sosNoContact() => strings.vSosNoContact;
+
   String biometricUnavailableThenHome() =>
       '${_ios ? strings.vBiometricUnavailableIos : strings.vBiometricUnavailable} ${home()}';
   String voicePayment() => strings.vVoicePayment;
 
   // ---- scanner
   String scan() => strings.vScan;
+
+  /// Spoken by the Android camera screen itself, which can't be swiped.
+  String notPaymentQr() => strings.vNotPaymentQr;
   String scanPermissionNeeded() => strings.vScanPermissionNeeded;
   String scanError(ScanError error) => switch (error) {
     ScanError.cameraUnavailable => strings.vScanErrorCamera,
@@ -64,6 +74,10 @@ class Prompts {
 
   // ---- PIN (drawn)
   String enterPin() => strings.vEnterPin;
+
+  /// For QR codes that carry the amount: "You are paying 10000 rupees to DMart."
+  String payingFixedAmount(Money amount, String payeeName) =>
+      strings.vPayingFixedAmount(spokenMoney(amount), payeeName);
   String digitEntered(int count) => strings.vDigitEntered(count);
   String pinProgress(int entered, int total) => strings.vPinProgress(entered, total);
   String pinComplete() => strings.vPinComplete;

@@ -17,6 +17,11 @@ class GuidedAndroidQrScanner extends QrScanner {
   @override
   bool get retainsSessionWhenHostPauses => true;
 
+  /// The native screen speaks the intro and "not a payment QR" itself: Flutter's own speech
+  /// would be cut off the moment that screen covers it.
+  @override
+  bool get speaksInstructions => true;
+
   @override
   Widget buildPreview(BuildContext context) => const ColoredBox(
     color: Color(0xFF080B14),
@@ -35,7 +40,10 @@ class GuidedAndroidQrScanner extends QrScanner {
     _started = true;
     _listener = listener;
     _channel.setMethodCallHandler(_handleNativeCall);
-    _channel.invokeMethod<void>('startGuidedScan').catchError((Object error) {
+    _channel.invokeMethod<void>('startGuidedScan', {
+      'intro': speech.intro,
+      'notPaymentQr': speech.notPaymentQr,
+    }).catchError((Object error) {
       _listener?.onScanError(ScanError.cameraUnavailable);
     });
   }

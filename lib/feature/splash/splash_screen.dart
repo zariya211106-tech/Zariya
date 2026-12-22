@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/ui/shapes.dart';
 import '../../l10n/app_localizations.dart';
 
-/// "ZARIYA" + tagline fading in. ZariyaApp shows the main screen after 2 seconds.
+/// "ZARIYA" + tagline fading in. ZariyaApp shows the main screen after [ZariyaApp.splashDuration].
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key, required this.strings});
 
@@ -19,7 +19,7 @@ class SplashScreen extends StatelessWidget {
         children: [
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 900),
+            duration: const Duration(milliseconds: 700),
             curve: const OvershootCurve(),
             builder: (_, t, child) => Opacity(
               opacity: t.clamp(0, 1),
@@ -30,7 +30,7 @@ class SplashScreen extends StatelessWidget {
           const SizedBox(height: 12),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 1200),
+            duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOutSine,
             builder: (_, t, child) => Opacity(opacity: t, child: child),
             child: Column(

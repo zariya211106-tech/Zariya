@@ -26,6 +26,7 @@ class FlowState {
     this.screen = Screen.home,
     this.payee,
     this.amount,
+    this.amountFromQr = false,
     this.result,
   });
 
@@ -34,6 +35,10 @@ class FlowState {
   final Screen screen;
   final Payee? payee;
   final Money? amount;
+
+  /// The amount was written in the QR code, so the Amount screen is skipped and the amount
+  /// can't be changed.
+  final bool amountFromQr;
   final PaymentResult? result;
 
   @override
@@ -43,16 +48,18 @@ class FlowState {
       other.screen == screen &&
       other.payee == payee &&
       other.amount == amount &&
+      other.amountFromQr == amountFromQr &&
       other.result == result;
 
   @override
-  int get hashCode => Object.hash(appUnlocked, screen, payee, amount, result);
+  int get hashCode => Object.hash(appUnlocked, screen, payee, amount, amountFromQr, result);
 }
 
 /// The application state machine:
 ///
 ///     (fingerprint) HOME -> SCAN -> AMOUNT -(fingerprint)-> PIN -> PROCESSING -> SUCCESS -> RECEIPT -> HOME
-///                     └──> VOICE_PAYMENT                              └──> FAILED -> PIN (retry) / HOME
+///                     │       └───(QR with amount)──────────┘                 └──> FAILED -> PIN (retry) / HOME
+///                     └──> VOICE_PAYMENT
 ///
 /// Every event is only accepted from the screen(s) where it makes sense, so duplicate or late
 /// events (double swipes, slow callbacks) can never corrupt the flow. Each method returns true
@@ -86,6 +93,7 @@ class PaymentFlow extends ChangeNotifier {
         screen: s.screen,
         payee: s.payee,
         amount: s.amount,
+        amountFromQr: s.amountFromQr,
         result: s.result,
       ),
     );
@@ -96,9 +104,15 @@ class PaymentFlow extends ChangeNotifier {
 
   bool openVoicePayment() => _moveFromHome(Screen.voicePayment);
 
-  bool onPayeeScanned(Payee payee) {
+  /// [amount] is the amount written in the QR code, if any: then the Amount screen (and the
+  /// fingerprint check that follows it) is skipped and the user goes straight to the PIN.
+  bool onPayeeScanned(Payee payee, {Money? amount}) {
     if (_current.screen != Screen.scan) return false;
-    _go(Screen.amount, payee: payee);
+    if (amount != null && !amount.isZero) {
+      _go(Screen.pin, payee: payee, amount: amount, amountFromQr: true);
+    } else {
+      _go(Screen.amount, payee: payee);
+    }
     return true;
   }
 
@@ -116,7 +130,7 @@ class PaymentFlow extends ChangeNotifier {
     if (_current.screen != Screen.pin || payee == null || amount == null) return false;
 
     _processingAnnounced = false;
-    _go(Screen.processing, payee: payee, amount: amount);
+    _go(Screen.processing, payee: payee, amount: amount, amountFromQr: _current.amountFromQr);
     unawaited(_pay(PaymentRequest(payee: payee, amount: amount), credential));
     return true;
   }
@@ -131,7 +145,13 @@ class PaymentFlow extends ChangeNotifier {
       credential.wipe();
     }
     if (_disposed || _current.screen != Screen.processing) return;
-    _go(Screen.processing, payee: request.payee, amount: request.amount, result: result);
+    _go(
+      Screen.processing,
+      payee: request.payee,
+      amount: request.amount,
+      amountFromQr: _current.amountFromQr,
+      result: result,
+    );
     _revealResultIfReady();
   }
 
@@ -150,6 +170,7 @@ class PaymentFlow extends ChangeNotifier {
       result is PaymentSuccess ? Screen.success : Screen.failed,
       payee: s.payee,
       amount: s.amount,
+      amountFromQr: s.amountFromQr,
       result: result,
     );
   }
@@ -164,7 +185,7 @@ class PaymentFlow extends ChangeNotifier {
   bool retryPin() {
     final s = _current;
     if (s.screen != Screen.failed) return false;
-    _go(Screen.pin, payee: s.payee, amount: s.amount);
+    _go(Screen.pin, payee: s.payee, amount: s.amount, amountFromQr: s.amountFromQr);
     return true;
   }
 
@@ -187,7 +208,8 @@ class PaymentFlow extends ChangeNotifier {
       case Screen.amount:
         _go(Screen.scan);
       case Screen.pin:
-        _go(Screen.amount, payee: s.payee, amount: s.amount);
+        // A QR code's own amount can't be changed: go back to scanning instead.
+        s.amountFromQr ? _go(Screen.scan) : _go(Screen.amount, payee: s.payee, amount: s.amount);
       case Screen.voicePayment || Screen.scan || Screen.success || Screen.failed || Screen.receipt:
         goHome();
     }
@@ -201,13 +223,20 @@ class PaymentFlow extends ChangeNotifier {
   }
 
   /// Moves to [screen] keeping only the payment data that is passed on explicitly.
-  void _go(Screen screen, {Payee? payee, Money? amount, PaymentResult? result}) {
+  void _go(
+    Screen screen, {
+    Payee? payee,
+    Money? amount,
+    bool amountFromQr = false,
+    PaymentResult? result,
+  }) {
     _set(
       FlowState(
         appUnlocked: _current.appUnlocked,
         screen: screen,
         payee: payee,
         amount: amount,
+        amountFromQr: amountFromQr,
         result: result,
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:zariya/core/gesture/haptics.dart';
 import 'package:zariya/core/security/biometric_gate.dart';
+import 'package:zariya/core/sos/sos_service.dart';
 import 'package:zariya/core/voice/speech_engine.dart';
 
 /// Records what is spoken. Each text takes [duration], then completes like a real engine.
@@ -63,4 +64,37 @@ class FakeHaptics implements Haptics {
 
   @override
   void digitInput() => buzzes.add('digitInput');
+}
+
+/// Records SOS alerts instead of sending them. Starts with a contact set, so the home screen
+/// doesn't add the "choose an emergency contact" hint unless a test asks for that.
+class FakeSosService extends SosService {
+  FakeSosService({this.contact = 'Asha', this.pickResult, this.canSend = true});
+
+  String? contact;
+  final String? pickResult;
+  final bool canSend;
+  int alerts = 0;
+  int picks = 0;
+
+  @override
+  String? get contactName => contact;
+
+  @override
+  Future<void> load() async {}
+
+  @override
+  Future<SosContactChoice?> pickContact() async {
+    picks++;
+    final name = pickResult;
+    if (name == null) return null;
+    contact = name;
+    return SosContactChoice(name: name, canSend: canSend);
+  }
+
+  @override
+  Future<bool> trigger() async {
+    alerts++;
+    return contact != null && canSend;
+  }
 }

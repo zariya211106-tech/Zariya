@@ -111,12 +111,34 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   }
 
   void _onTouchStarted() {
+    _discardingTouch = false;
     _pendingTap?.cancel();
     _pendingTap = null;
     _idleReview?.cancel();
   }
 
+  /// The hidden SOS gesture fired during the current touch: whatever it was is ignored.
+  bool _discardingTouch = false;
+
+  @override
+  void discardTouch() {
+    super.discardTouch();
+    _pendingTap?.cancel();
+    _pendingTap = null;
+    _pendingTapCount = 0;
+    _discardingTouch = true;
+  }
+
+  /// True (once) if the touch that just ended was the SOS gesture's hold.
+  bool _takeDiscarded() {
+    if (!_discardingTouch) return false;
+    _discardingTouch = false;
+    _startIdleTimer();
+    return true;
+  }
+
   void _onDigitDrawn(int? digit, bool wasTap) {
+    if (_takeDiscarded()) return;
     if (wasTap) {
       _pendingTapCount++;
       _pendingTap = Timer(const Duration(milliseconds: 400), _flushPendingTaps);
@@ -126,7 +148,10 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
     _handleDigit(digit);
   }
 
-  void _onTouchCancelled() => _flushPendingTaps();
+  void _onTouchCancelled() {
+    if (_takeDiscarded()) return;
+    _flushPendingTaps();
+  }
 
   void _flushPendingTaps() {
     _pendingTap?.cancel();

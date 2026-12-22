@@ -7,6 +7,7 @@ import '../../scanner/camera_qr_scanner.dart';
 import '../../scanner/guided_android_qr_scanner.dart';
 import '../gesture/haptics.dart';
 import '../security/biometric_gate.dart';
+import '../sos/sos_service.dart';
 import '../voice/prompts.dart';
 import '../voice/speech_engine.dart';
 import '../voice/voice_guide.dart';
@@ -24,12 +25,14 @@ class AppContainer {
     required this.prompts,
     VoiceGuide? voiceGuide,
     BiometricGate? biometric,
+    SosService? sos,
     this.haptics = const Haptics(),
     this.qrScannerFactory = _qrScanner,
     this.digitRecognizerFactory = _digitRecognizer,
     this.paymentGateway = _paymentGateway,
   }) : voiceGuide = voiceGuide ?? VoiceGuide(FlutterTtsEngine()),
-       biometric = biometric ?? BiometricGate.forPlatform();
+       biometric = biometric ?? BiometricGate.forPlatform(),
+       sos = sos ?? SosService();
 
   // ---- Plug-in points ----
 
@@ -54,6 +57,9 @@ class AppContainer {
   final Prompts prompts;
   final VoiceGuide voiceGuide;
   final BiometricGate biometric;
+
+  /// The hidden emergency alert (three taps, then hold).
+  final SosService sos;
   final Haptics haptics;
   final QrScanner Function() qrScannerFactory;
   final DigitRecognizer Function(DigitField field) digitRecognizerFactory;

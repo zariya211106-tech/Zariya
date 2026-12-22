@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.MotionEvent
 import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -25,6 +27,8 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.zariya.app.R
+import com.zariya.app.sos.SosManager
+import com.zariya.app.sos.SosTapHoldDetector
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.io.ByteArrayOutputStream
@@ -49,7 +53,24 @@ class GuidedScanActivity : AppCompatActivity() {
 
     private lateinit var tts: TextToSpeech
     private lateinit var guidanceEngine: GuidanceEngine
-    private lateinit var qrDetector: QrDetector
+    /** Loaded in the background: building the ONNX session takes a moment, and doing it on the
+     *  main thread froze this screen as it opened. Frames are skipped until it is ready. */
+    @Volatile
+    private var qrDetector: QrDetector? = null
+    @Volatile
+    private var destroyed = false
+
+    /** Spoken once the voice is ready (from Flutter, in the app's language). */
+    private var introText = ""
+    private var notPaymentText = ""
+
+    /** Guidance waits until the intro has been spoken in full. */
+    @Volatile
+    private var introSpeaking = true
+    private var lastRejectedQr: String? = null
+    private var lastRejectedAt = 0L
+
+    private lateinit var sosDetector: SosTapHoldDetector
 
     private val cameraExecutor =
         Executors.newSingleThreadExecutor()
@@ -59,6 +80,29 @@ class GuidedScanActivity : AppCompatActivity() {
         private const val TAG = "ScanActivity"
         const val EXTRA_QR = "qr_value"
         const val EXTRA_MERCHANT_NAME = "merchant_name"
+        const val EXTRA_INTRO = "intro"
+        const val EXTRA_NOT_PAYMENT_QR = "not_payment_qr"
+        private const val INTRO_UTTERANCE = "intro"
+        private const val INTRO_MAX_MS = 6000L
+        private const val REPEAT_NOT_PAYMENT_MS = 4000L
+
+        /** Same rule as parseUpiQr in lib/scanner/upi_qr.dart. */
+        private val VPA = Regex("^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$")
+
+        fun isUpiPaymentQr(text: String): Boolean {
+            val raw = text.trim()
+            val queryStart = raw.indexOf('?')
+            if (queryStart < 0) return false
+            val address = raw.substring(0, queryStart).lowercase(Locale.ROOT)
+            if (address != "upi://pay" && address != "upi://pay/") return false
+            val pa = raw.substring(queryStart + 1).split("&")
+                .firstOrNull { it.substringBefore('=').equals("pa", ignoreCase = true) && it.contains('=') }
+                ?.substringAfter('=')
+                ?.let { try { URLDecoder.decode(it, "UTF-8") } catch (_: Exception) { it } }
+                ?.trim()
+                ?: return false
+            return VPA.matches(pa)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,19 +110,72 @@ class GuidedScanActivity : AppCompatActivity() {
         setContentView(R.layout.activity_guided_scan)
 
         guidanceEngine = GuidanceEngine()
+        introText = intent.getStringExtra(EXTRA_INTRO).orEmpty()
+        notPaymentText = intent.getStringExtra(EXTRA_NOT_PAYMENT_QR).orEmpty()
+        sosDetector = SosTapHoldDetector(this) {
+            if (SosManager.trigger(this)) SosManager.buzz(this)
+        }
 
-        qrDetector = QrDetector(
-            this,
-            "ylv26n.onnx"
-        )
+        Thread {
+            val detector = try {
+                QrDetector(this, "ylv26n.onnx")
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not load the QR model", e)
+                null
+            }
+            if (destroyed) detector?.close() else qrDetector = detector
+        }.start()
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts.language = Locale("en", "IN")
+                speakIntro()
+            } else {
+                introSpeaking = false
             }
         }
 
         checkCameraPermission()
+    }
+
+    /** Watches every touch for the hidden SOS gesture, without taking any away. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        sosDetector.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun speakIntro() {
+        if (introText.isBlank()) {
+            introSpeaking = false
+            return
+        }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == INTRO_UTTERANCE) introSpeaking = false
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                if (utteranceId == INTRO_UTTERANCE) introSpeaking = false
+            }
+        })
+        tts.speak(introText, TextToSpeech.QUEUE_FLUSH, null, INTRO_UTTERANCE)
+        // In case the engine never reports the end.
+        android.os.Handler(mainLooper).postDelayed({ introSpeaking = false }, INTRO_MAX_MS)
+    }
+
+    /** A QR code was read but it isn't a UPI payment code: say so, and keep scanning. */
+    private fun rejectQr(code: String) {
+        val now = System.currentTimeMillis()
+        if (code == lastRejectedQr && now - lastRejectedAt < REPEAT_NOT_PAYMENT_MS) return
+        lastRejectedQr = code
+        lastRejectedAt = now
+        if (notPaymentText.isBlank() || !::tts.isInitialized) return
+        runOnUiThread {
+            tts.speak(notPaymentText, TextToSpeech.QUEUE_FLUSH, null, null)
+        }
+        // Don't talk over it with guidance.
+        lastSpeechTime = now + 3000L
     }
 
     override fun onRequestPermissionsResult(
@@ -152,7 +249,8 @@ class GuidedScanActivity : AppCompatActivity() {
 
             analysis.setAnalyzer(cameraExecutor) { imageProxy ->
 
-                if (isLocked) {
+                val detector = qrDetector
+                if (isLocked || detector == null) {
                     imageProxy.close()
                     return@setAnalyzer
                 }
@@ -198,7 +296,7 @@ class GuidedScanActivity : AppCompatActivity() {
 
                 val detectedBox: Rect? =
                     try {
-                        qrDetector.detectBox(
+                        detector.detectBox(
                             bitmap,
                             rotationDegrees
                         )
@@ -300,7 +398,10 @@ class GuidedScanActivity : AppCompatActivity() {
                                     }
                                     ?.rawValue
 
-                            if (!code.isNullOrEmpty()) {
+                            if (!code.isNullOrEmpty() && !isUpiPaymentQr(code)) {
+                                Log.d(TAG, "QR is not a UPI payment code")
+                                rejectQr(code)
+                            } else if (!code.isNullOrEmpty()) {
 
                                 Log.d(
                                     TAG,
@@ -337,7 +438,7 @@ class GuidedScanActivity : AppCompatActivity() {
                                             )
                                             finish()
                                         }
-                                    }, 1800L)
+                                    }, 500L)
                             }
                         }
                         .addOnFailureListener { e ->
@@ -640,6 +741,8 @@ class GuidedScanActivity : AppCompatActivity() {
                 else -> 1200L
             }
 
+        if (introSpeaking) return
+
         if (
             text != "QR Locked" &&
             now - lastSpeechTime < minGap
@@ -774,12 +877,13 @@ class GuidedScanActivity : AppCompatActivity() {
     override fun onDestroy() {
 
         super.onDestroy()
+        destroyed = true
+        sosDetector.cancel()
 
         cameraExecutor.shutdown()
 
-        if (::qrDetector.isInitialized) {
-            qrDetector.close()
-        }
+        qrDetector?.close()
+        qrDetector = null
 
         if (::tts.isInitialized) {
             tts.stop()

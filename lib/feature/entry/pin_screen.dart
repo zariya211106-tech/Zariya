@@ -6,7 +6,8 @@ import 'package:zariya_contracts/zariya_contracts.dart';
 import '../../core/ui/screen_base.dart';
 import 'drawing_screen.dart';
 
-/// "PIN Entry Screen" (reached only after the fingerprint check on the Amount screen).
+/// "PIN Entry Screen" (reached after the fingerprint check on the Amount screen, or straight
+/// from the scanner when the QR code carries the amount).
 /// Draw the 4 PIN digits one at a time; then swipe right to pay or left to re-enter.
 /// The digits are never spoken or shown, only "Digit N entered".
 class PinScreen extends ZariyaScreen {
@@ -38,7 +39,15 @@ class _PinScreenState extends DrawingScreenState<PinScreen> {
   @override
   String announcement() {
     if (mode == EntryMode.review) return prompts.pinComplete();
-    if (_count == 0) return prompts.enterPin();
+    if (_count == 0) {
+      // The Amount screen was skipped, so this is where the user hears what they are paying.
+      final payee = entry.payee;
+      final amount = entry.amount;
+      if (entry.amountFromQr && payee != null && amount != null) {
+        return '${prompts.payingFixedAmount(amount, payee.name)} ${prompts.enterPin()}';
+      }
+      return prompts.enterPin();
+    }
     return prompts.pinProgress(_count, _pinLength);
   }
 

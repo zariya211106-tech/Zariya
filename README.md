@@ -50,6 +50,19 @@ Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─�
 - **While drawing, swipes are off**, so the top bar of a "7" is ink, not a swipe. They come back when the app says "Swipe right to confirm or left to re-enter".
 - A digit is finished when you lift your finger for 0.7 s. After 4 s without drawing, the amount moves on to the confirm step.
 
+- **QR codes with an amount** (`am=` in the UPI code) skip the Amount screen: the PIN screen says "You are paying 10000 rupees to DMart" first. Swiping back from that PIN goes back to scanning, as the amount can't be changed.
+- On Android the camera screen speaks for itself, including "This is not a payment QR code" (and keeps scanning).
+
+### Hidden SOS (Android)
+
+For when someone is forcing the user to pay. Nothing is said or shown, so whoever is watching can't tell.
+
+- **Set up once:** on Home (after the fingerprint), hold one finger still for 2 s. The phone's contact picker opens; the chosen contact is saved and SMS and location permission are asked for. Until a contact is set, Home says how to do this.
+- **Use, on any screen (including the camera):** tap 3 times quickly, then keep the 4th touch down for 1.5 s. One short buzz means a text message with a Google Maps link to the phone's location is on its way. No buzz: no contact is set, or SMS isn't allowed.
+- The taps and the hold are never taken as input (no digit, no button press). Repeats within 30 s send nothing more.
+- Code: `core/gesture/sos_gesture_detector.dart` (Flutter screens), `android/…/sos/` (sending, and the same gesture on the camera screen).
+- The message is sent silently with Android's SMS service; it still shows in the Messages app's sent list. Google Play only allows apps that send SMS themselves after a review.
+
 ### Differences between Android and iPhone
 
 | | Android | iPhone |

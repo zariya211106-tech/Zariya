@@ -25,5 +25,8 @@ Future<void> main() async {
       onFailure: (_) => 'en',
     )!,
   );
-  runApp(ZariyaApp(services: AppContainer(prompts: prompts)));
+  final services = AppContainer(prompts: prompts);
+  // Quick (a saved setting): the home screen says how to choose a contact if there is none.
+  await services.sos.load();
+  runApp(ZariyaApp(services: services));
 }

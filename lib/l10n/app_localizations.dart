@@ -313,6 +313,36 @@ abstract class AppStrings {
   /// **'Swipe right to scan QR. Swipe left for voice payment'**
   String get vHome;
 
+  /// No description provided for @vSosSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To choose an emergency contact, press and hold the screen for 2 seconds'**
+  String get vSosSetupHint;
+
+  /// No description provided for @vSosChooseContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your emergency contact'**
+  String get vSosChooseContact;
+
+  /// No description provided for @vSosContactSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency contact set to {name}. In an emergency, tap the screen 3 times quickly, then keep your finger down. One buzz means the alert has been sent with your location. Nothing is said or shown, so nobody near you will know'**
+  String vSosContactSet(String name);
+
+  /// No description provided for @vSosContactSetNoSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency contact set to {name}, but SMS permission was not given, so alerts cannot be sent. Press and hold the screen again to allow it'**
+  String vSosContactSetNoSms(String name);
+
+  /// No description provided for @vSosNoContact.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact chosen'**
+  String get vSosNoContact;
+
   /// No description provided for @vAuthFailed.
   ///
   /// In en, this message translates to:
@@ -360,6 +390,12 @@ abstract class AppStrings {
   /// In en, this message translates to:
   /// **'This is not a payment QR code. Keep scanning, or swipe left to cancel'**
   String get vScanErrorInvalid;
+
+  /// No description provided for @vNotPaymentQr.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a payment QR code. Point the camera at a payment QR code, or press back to cancel'**
+  String get vNotPaymentQr;
 
   /// No description provided for @hintMoveLeft.
   ///
@@ -468,6 +504,12 @@ abstract class AppStrings {
   /// In en, this message translates to:
   /// **'Enter pin. Draw one digit at a time'**
   String get vEnterPin;
+
+  /// No description provided for @vPayingFixedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'You are paying {money} to {payee}.'**
+  String vPayingFixedAmount(String money, String payee);
 
   /// No description provided for @vDigitEntered.
   ///

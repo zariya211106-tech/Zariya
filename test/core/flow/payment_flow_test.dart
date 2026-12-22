@@ -218,4 +218,32 @@ void main() {
     flow.back();
     expect(flow.current.screen, Screen.home);
   });
+
+  test('a QR code that carries the amount goes straight to the PIN', () {
+    final flow = unlockedFlow();
+    flow.openScanner();
+    expect(flow.onPayeeScanned(payee, amount: Money.ofRupees(10000)), isTrue);
+    expect(flow.current.screen, Screen.pin);
+    expect(flow.current.amount, Money.ofRupees(10000));
+    expect(flow.current.amountFromQr, isTrue);
+
+    // That amount can't be changed: back returns to the scanner, not the Amount screen.
+    flow.back();
+    expect(flow.current.screen, Screen.scan);
+    expect(flow.current.amount, isNull);
+  });
+
+  test('a retried PIN still belongs to the QR amount', () {
+    fakeAsync((async) {
+      final flow = unlockedFlow(FakeGateway((_) => const PaymentFailure(FailureCode.incorrectPin)));
+      flow.openScanner();
+      flow.onPayeeScanned(payee, amount: hundred);
+      flow.submitPin(pin());
+      flow.onProcessingAnnounced();
+      waitForGateway(async);
+      expect(flow.current.screen, Screen.failed);
+      expect(flow.retryPin(), isTrue);
+      expect(flow.current.amountFromQr, isTrue);
+    });
+  });
 }
