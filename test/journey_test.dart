@@ -23,8 +23,10 @@ const _confirmOrReenter = 'Swipe right to confirm or left to re-enter';
 
 class FailingGateway implements PaymentGateway {
   @override
-  Future<PaymentResult> pay(PaymentRequest request, PinCredential credential) async =>
-      const PaymentFailure(FailureCode.incorrectPin);
+  Future<PaymentResult> pay(
+    PaymentRequest request,
+    PinCredential credential,
+  ) async => const PaymentFailure(FailureCode.incorrectPin);
 }
 
 class NoPermissionScanner extends QrScanner {
@@ -35,7 +37,8 @@ class NoPermissionScanner extends QrScanner {
   @override
   Widget buildPreview(BuildContext context) => const SizedBox();
   @override
-  void start(QrScanListener listener) => fail('must not start without permission');
+  void start(QrScanListener listener) =>
+      fail('must not start without permission');
   @override
   void stop() {}
 }
@@ -94,6 +97,14 @@ class App {
   Future<void> swipeRight({double fromX = 200}) => _swipe(150, fromX);
   Future<void> swipeLeft() => _swipe(-150, 200);
 
+  Future<void> swipeDown() async {
+    final gesture = await tester.startGesture(const Offset(200, 350));
+    await gesture.moveBy(const Offset(5, 80));
+    await gesture.moveBy(const Offset(5, 80));
+    await gesture.up();
+    await wait(0.6);
+  }
+
   Future<void> doubleTap() async {
     await tester.tapAt(const Offset(200, 500));
     await tester.tapAt(const Offset(200, 500));
@@ -131,6 +142,9 @@ class App {
   Future<void> goToAmount() async {
     await swipeRight();
     await wait(5);
+    expect(find.text('Choose Input Method'), findsOneWidget);
+    await swipeRight();
+    await wait(4);
     expect(find.text('Amount Entry Screen'), findsOneWidget);
   }
 
@@ -174,16 +188,29 @@ void main() {
   journey('splash to receipt and home again', (app) async {
     await app.open();
     expect(app.speech.spoken, contains('Fingerprint required'));
-    expect(app.lastSpoken, startsWith('Authentication successful. Swipe right to scan QR.'));
+    expect(
+      app.lastSpoken,
+      startsWith('Authentication successful. Swipe right to scan QR.'),
+    );
 
     await app.goToAmount();
-    expect(app.speech.spoken, contains('Opening scanner. Point your camera at the QR code'));
-    expect(app.lastSpoken, 'You are paying Sharma General Store. Draw the amount');
+    expect(
+      app.speech.spoken,
+      contains('Opening scanner. Point your camera at the QR code'),
+    );
+    expect(
+      app.lastSpoken,
+      startsWith('You are paying Sharma General Store. Draw the amount'),
+    );
 
     await app.enterDigit(1);
     expect(app.lastSpoken, 'Amount 1');
     await app.enterDigit(0);
-    expect(find.text('Amount Entry Screen'), findsOneWidget, reason: 'strokes are not swipes');
+    expect(
+      find.text('Amount Entry Screen'),
+      findsOneWidget,
+      reason: 'strokes are not swipes',
+    );
     await app.enterDigit(0);
     expect(app.lastSpoken, 'Amount 100');
     expect(find.text('₹ 100'), findsOneWidget);
@@ -191,8 +218,12 @@ void main() {
     expect(app.lastSpoken, _confirmOrReenter);
 
     await app.swipeRight();
-    expect(app.biometric.prompts, 2, reason: 'fingerprint again before the PIN');
-    expect(app.lastSpoken, 'Enter pin. Draw one digit at a time');
+    expect(
+      app.biometric.prompts,
+      2,
+      reason: 'fingerprint again before the PIN',
+    );
+    expect(app.lastSpoken, startsWith('Enter pin. Draw one digit at a time'));
 
     for (var i = 1; i <= 4; i++) {
       await app.enterDigit(i);
@@ -207,7 +238,10 @@ void main() {
 
     await app.wait(2.5);
     expect(find.text('Payment Successful!'), findsOneWidget);
-    expect(app.lastSpoken, 'Payment of 100 rupees to Sharma General Store successful');
+    expect(
+      app.lastSpoken,
+      'Payment of 100 rupees to Sharma General Store successful',
+    );
 
     await app.wait(5);
     expect(find.text('₹100.00'), findsOneWidget);
@@ -216,7 +250,27 @@ void main() {
 
     await app.wait(12);
     expect(find.text('Recent Activity'), findsOneWidget);
-    expect(app.lastSpoken, 'Swipe right to scan QR. Swipe left for voice payment');
+    expect(
+      app.lastSpoken,
+      'Swipe right to scan QR. Swipe left for voice payment',
+    );
+  });
+
+  journey('after scanning, swipe down selects line drawing input', (app) async {
+    await app.open();
+    await app.swipeRight();
+    await app.wait(5);
+    expect(find.text('Choose Input Method'), findsOneWidget);
+    expect(
+      app.lastSpoken,
+      contains('Swipe down to give input by drawing lines'),
+    );
+    await app.swipeDown();
+    expect(find.text('Amount Entry Screen'), findsOneWidget);
+    expect(
+      find.text('One line is 1; add one turn per number. Tap for 0'),
+      findsOneWidget,
+    );
   });
 
   journey('the PIN is never spoken or shown', (app) async {
@@ -226,7 +280,10 @@ void main() {
     await app.enterDigit(7);
     expect(find.text('●  ○  ○  ○'), findsOneWidget);
     expect(app.speech.spoken, ['Digit 1 entered']);
-    expect(app.tester.widget<DrawingPad>(find.byType(DrawingPad)).showInk, isFalse);
+    expect(
+      app.tester.widget<DrawingPad>(find.byType(DrawingPad)).showInk,
+      isFalse,
+    );
   });
 
   journey('a wrong PIN can be retried', (app) async {
@@ -235,13 +292,18 @@ void main() {
     await app.pay();
     await app.wait(2);
     expect(find.text('Payment Failed'), findsOneWidget);
-    expect(app.lastSpoken, startsWith('Payment failed. The PIN was incorrect.'));
+    expect(
+      app.lastSpoken,
+      startsWith('Payment failed. The PIN was incorrect.'),
+    );
     await app.swipeRight();
     expect(find.text('PIN Entry Screen'), findsOneWidget);
     expect(find.text('○  ○  ○  ○'), findsOneWidget);
   });
 
-  journey('swipe left re-enters; a double tap does not lose the confirm step', (app) async {
+  journey('swipe left re-enters; a double tap does not lose the confirm step', (
+    app,
+  ) async {
     await app.open();
     await app.goToAmount();
     await app.enterDigit(5);
@@ -252,32 +314,48 @@ void main() {
 
     await app.enterDigits('2');
     await app.doubleTap();
-    expect(app.speech.spoken.last, 'Amount 2', reason: 'the two taps are not two zeros');
+    expect(
+      app.speech.spoken.last,
+      'Amount 2',
+      reason: 'the two taps are not two zeros',
+    );
     expect(app.haptics.buzzes.last, 'confirm');
     await app.wait(5);
     expect(app.lastSpoken, _confirmOrReenter);
   });
 
-  journey('failed and cancelled fingerprints are spoken and keep the app locked', (app) async {
-    final biometric = FakeBiometricGate([AuthOutcome.cancelled, AuthOutcome.succeeded])
-      ..failedAttempts = 1;
-    await app.open(biometric: biometric);
-    expect(
-      app.speech.spoken,
-      containsAllInOrder([
-        'Fingerprint required',
-        'Authentication failed',
-        'Authentication cancelled. Swipe right to try again',
-      ]),
-    );
-    await app.swipeRight();
-    expect(app.lastSpoken, startsWith('Authentication successful.'));
-    expect(find.text('Recent Activity'), findsOneWidget, reason: 'unlocking does not navigate');
-  });
+  journey(
+    'failed and cancelled fingerprints are spoken and keep the app locked',
+    (app) async {
+      final biometric = FakeBiometricGate([
+        AuthOutcome.cancelled,
+        AuthOutcome.succeeded,
+      ])..failedAttempts = 1;
+      await app.open(biometric: biometric);
+      expect(
+        app.speech.spoken,
+        containsAllInOrder([
+          'Fingerprint required',
+          'Authentication failed',
+          'Authentication cancelled. Swipe right to try again',
+        ]),
+      );
+      await app.swipeRight();
+      expect(app.lastSpoken, startsWith('Authentication successful.'));
+      expect(
+        find.text('Recent Activity'),
+        findsOneWidget,
+        reason: 'unlocking does not navigate',
+      );
+    },
+  );
 
   journey('without a fingerprint the app says so and continues', (app) async {
     await app.open(biometric: FakeBiometricGate([AuthOutcome.unavailable]));
-    expect(app.lastSpoken, startsWith('Fingerprint is not set up on this phone'));
+    expect(
+      app.lastSpoken,
+      startsWith('Fingerprint is not set up on this phone'),
+    );
     await app.swipeLeft();
     expect(find.text('Voice payment is coming soon.'), findsOneWidget);
     await app.swipeRight();
@@ -286,7 +364,9 @@ void main() {
     expect(find.text('Recent Activity'), findsOneWidget);
   });
 
-  journey('camera permission refused is spoken, and swipe left goes back', (app) async {
+  journey('camera permission refused is spoken, and swipe left goes back', (
+    app,
+  ) async {
     await app.open(scanner: NoPermissionScanner.new);
     await app.swipeRight();
     await app.wait(1);
@@ -295,7 +375,9 @@ void main() {
     expect(find.text('Recent Activity'), findsOneWidget);
   });
 
-  journey('a payment cannot be left midway; back steps through the rest', (app) async {
+  journey('a payment cannot be left midway; back steps through the rest', (
+    app,
+  ) async {
     await app.open();
     await app.goToPin();
     await app.systemBack();
@@ -322,7 +404,9 @@ void main() {
     expect(calls, ['closeApp']);
   });
 
-  journey('going to the background and back announces the screen again', (app) async {
+  journey('going to the background and back announces the screen again', (
+    app,
+  ) async {
     await app.open();
     await app.goToAmount();
     app.speech.spoken.clear();
@@ -337,10 +421,16 @@ void main() {
       app.tester.binding.handleAppLifecycleStateChanged(state);
     }
     await app.tester.pump();
-    expect(app.speech.spoken, ['You are paying Sharma General Store. Draw the amount']);
+    expect(app.speech.spoken, hasLength(1));
+    expect(
+      app.speech.spoken.single,
+      startsWith('You are paying Sharma General Store. Draw the amount'),
+    );
   });
 
-  journey('on iPhone, a swipe from the left edge goes back while drawing', (app) async {
+  journey('on iPhone, a swipe from the left edge goes back while drawing', (
+    app,
+  ) async {
     await app.open();
     expect(app.speech.spoken, contains('Face ID or Touch ID required'));
     await app.goToAmount();

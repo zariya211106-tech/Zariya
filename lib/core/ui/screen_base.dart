@@ -95,6 +95,8 @@ abstract class ZariyaScreenState<T extends ZariyaScreen> extends State<T> {
         return leftAction?.call() ?? false;
       case Gesture.swipeRight:
         return rightAction?.call() ?? false;
+      case Gesture.swipeDown:
+        return false;
       case Gesture.doubleTap:
         announce(force: true);
         return true;

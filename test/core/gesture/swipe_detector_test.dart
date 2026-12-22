@@ -20,14 +20,28 @@ void main() {
     return detector.onUp(to, start + duration);
   }
 
-  Gesture? tap(Offset at, {required int start}) => drag(at, at, start: start, duration: 80);
+  Gesture? tap(Offset at, {required int start}) =>
+      drag(at, at, start: start, duration: 80);
 
   test('left to right is swipe right', () {
-    expect(drag(const Offset(100, 500), const Offset(300, 520)), Gesture.swipeRight);
+    expect(
+      drag(const Offset(100, 500), const Offset(300, 520)),
+      Gesture.swipeRight,
+    );
   });
 
   test('right to left is swipe left', () {
-    expect(drag(const Offset(500, 500), const Offset(300, 480)), Gesture.swipeLeft);
+    expect(
+      drag(const Offset(500, 500), const Offset(300, 480)),
+      Gesture.swipeLeft,
+    );
+  });
+
+  test('top to bottom is swipe down', () {
+    expect(
+      drag(const Offset(200, 100), const Offset(210, 300)),
+      Gesture.swipeDown,
+    );
   });
 
   test('short drag is ignored', () {
@@ -39,19 +53,31 @@ void main() {
   });
 
   test('moderately diagonal swipe still counts', () {
-    expect(drag(const Offset(100, 100), const Offset(250, 195)), Gesture.swipeRight);
+    expect(
+      drag(const Offset(100, 100), const Offset(250, 195)),
+      Gesture.swipeRight,
+    );
   });
 
   test('slow short drag is ignored', () {
-    expect(drag(const Offset(100, 500), const Offset(300, 500), duration: 3000), isNull);
+    expect(
+      drag(const Offset(100, 500), const Offset(300, 500), duration: 3000),
+      isNull,
+    );
   });
 
   test('slow but long drag counts', () {
-    expect(drag(const Offset(600, 500), const Offset(100, 500), duration: 3000), Gesture.swipeLeft);
+    expect(
+      drag(const Offset(600, 500), const Offset(100, 500), duration: 3000),
+      Gesture.swipeLeft,
+    );
   });
 
   test('two quick taps are a double tap', () {
-    expect(drag(const Offset(200, 200), const Offset(202, 201), duration: 80), isNull);
+    expect(
+      drag(const Offset(200, 200), const Offset(202, 201), duration: 80),
+      isNull,
+    );
     expect(tap(const Offset(205, 210), start: 250), Gesture.doubleTap);
   });
 
@@ -68,7 +94,12 @@ void main() {
   test('a swipe between taps resets double tap', () {
     expect(tap(const Offset(200, 200), start: 0), isNull);
     expect(
-      drag(const Offset(100, 200), const Offset(400, 200), start: 150, duration: 100),
+      drag(
+        const Offset(100, 200),
+        const Offset(400, 200),
+        start: 150,
+        duration: 100,
+      ),
       Gesture.swipeRight,
     );
     expect(tap(const Offset(200, 200), start: 300), isNull);

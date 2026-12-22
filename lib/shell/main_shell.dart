@@ -10,6 +10,7 @@ import '../core/gesture/swipe_detector.dart';
 import '../core/platform.dart';
 import '../core/ui/screen_base.dart';
 import '../feature/entry/amount_screen.dart';
+import '../feature/entry/input_method_screen.dart';
 import '../feature/entry/pin_screen.dart';
 import '../feature/home/home_screen.dart';
 import '../feature/processing/processing_screen.dart';
@@ -54,7 +55,10 @@ class _MainShellState extends State<MainShell>
     duration: const Duration(milliseconds: 280),
     value: 1,
   );
-  late final _slide = CurvedAnimation(parent: _transition, curve: Curves.decelerate);
+  late final _slide = CurvedAnimation(
+    parent: _transition,
+    curve: Curves.decelerate,
+  );
 
   late _Page _page = _Page(_flow.current.screen);
   _Page? _outgoing;
@@ -98,7 +102,9 @@ class _MainShellState extends State<MainShell>
   /// "inactive" (a fingerprint prompt, the notification shade…) still counts as visible.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final visible = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    final visible =
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
     if (visible == _visible) return;
     _visible = visible;
     if (visible) {
@@ -131,7 +137,9 @@ class _MainShellState extends State<MainShell>
   void _resumeAfterBuild() {
     final page = _page;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _visible && identical(page, _page)) page.key.currentState?.resume();
+      if (mounted && _visible && identical(page, _page)) {
+        page.key.currentState?.resume();
+      }
     });
   }
 
@@ -157,13 +165,25 @@ class _MainShellState extends State<MainShell>
   void _onPointerUp(PointerUpEvent event) {
     _pointers.remove(event.pointer);
     if (_pointers.isNotEmpty) return;
-    final gesture = _swipes.onUp(event.localPosition, event.timeStamp.inMilliseconds);
+    final gesture = _swipes.onUp(
+      event.localPosition,
+      event.timeStamp.inMilliseconds,
+    );
     final screen = _page.key.currentState;
     if (gesture == null || screen == null || !screen.isResumed) return;
-    if (clock.now().difference(_lastNavigationAt) < _navigationGestureLock) return;
+    if (gesture == Gesture.swipeDown &&
+        _downAt.dy > 24 &&
+        _page.screen != Screen.inputMethodChoice) {
+      return;
+    }
+    if (clock.now().difference(_lastNavigationAt) < _navigationGestureLock) {
+      return;
+    }
 
     // While a screen is in drawing mode, horizontal strokes are digits, not swipes.
-    if (gesture != Gesture.doubleTap && !screen.swipesEnabled) {
+    if (gesture != Gesture.doubleTap &&
+        gesture != Gesture.swipeDown &&
+        !screen.swipesEnabled) {
       _backFromEdge(gesture);
       return;
     }
@@ -174,7 +194,9 @@ class _MainShellState extends State<MainShell>
   /// PIN screens while drawing. (All other states have a swipe that leaves the screen.)
   void _backFromEdge(Gesture gesture) {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
-    if (gesture == Gesture.swipeRight && _downAt.dx <= _edgeWidth) _buzz(accepted: _flow.back());
+    if (gesture == Gesture.swipeRight && _downAt.dx <= _edgeWidth) {
+      _buzz(accepted: _flow.back());
+    }
   }
 
   void _buzz({required bool accepted}) {
@@ -189,14 +211,35 @@ class _MainShellState extends State<MainShell>
     final services = widget.services;
     return switch (page.screen) {
       Screen.home => HomeScreen(key: key, services: services, flow: _flow),
-      Screen.voicePayment => VoicePaymentScreen(key: key, services: services, flow: _flow),
+      Screen.voicePayment => VoicePaymentScreen(
+        key: key,
+        services: services,
+        flow: _flow,
+      ),
       Screen.scan => ScanScreen(key: key, services: services, flow: _flow),
+      Screen.inputMethodChoice => InputMethodScreen(
+        key: key,
+        services: services,
+        flow: _flow,
+      ),
       Screen.amount => AmountScreen(key: key, services: services, flow: _flow),
       Screen.pin => PinScreen(key: key, services: services, flow: _flow),
-      Screen.processing => ProcessingScreen(key: key, services: services, flow: _flow),
-      Screen.success => SuccessScreen(key: key, services: services, flow: _flow),
+      Screen.processing => ProcessingScreen(
+        key: key,
+        services: services,
+        flow: _flow,
+      ),
+      Screen.success => SuccessScreen(
+        key: key,
+        services: services,
+        flow: _flow,
+      ),
       Screen.failed => FailedScreen(key: key, services: services, flow: _flow),
-      Screen.receipt => ReceiptScreen(key: key, services: services, flow: _flow),
+      Screen.receipt => ReceiptScreen(
+        key: key,
+        services: services,
+        flow: _flow,
+      ),
     };
   }
 
@@ -211,8 +254,14 @@ class _MainShellState extends State<MainShell>
         excluding: leaving,
         child: SlideTransition(
           position: leaving
-              ? Tween(begin: Offset.zero, end: Offset(-0.3 * direction, 0)).animate(_slide)
-              : Tween(begin: Offset(direction, 0), end: Offset.zero).animate(_slide),
+              ? Tween(
+                  begin: Offset.zero,
+                  end: Offset(-0.3 * direction, 0),
+                ).animate(_slide)
+              : Tween(
+                  begin: Offset(direction, 0),
+                  end: Offset.zero,
+                ).animate(_slide),
           child: FadeTransition(
             opacity: leaving
                 ? Tween<double>(begin: 1, end: 0).animate(_slide)
@@ -230,7 +279,9 @@ class _MainShellState extends State<MainShell>
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (_, _) {
-        if (!_flow.back()) unawaited(closeApp()); // on HOME, back leaves the app
+        if (!_flow.back()) {
+          unawaited(closeApp()); // on HOME, back leaves the app
+        }
       },
       child: Listener(
         behavior: HitTestBehavior.opaque,
@@ -239,7 +290,10 @@ class _MainShellState extends State<MainShell>
         onPointerCancel: _onPointerCancel,
         child: Stack(
           fit: StackFit.expand,
-          children: [if (outgoing != null) _buildPage(outgoing), _buildPage(_page)],
+          children: [
+            if (outgoing != null) _buildPage(outgoing),
+            _buildPage(_page),
+          ],
         ),
       ),
     );

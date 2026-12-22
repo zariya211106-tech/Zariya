@@ -32,6 +32,7 @@ class Prompts {
 
   // ---- scanner
   String scan() => strings.vScan;
+  String inputMethodChoice() => strings.vInputMethodChoice;
   String scanPermissionNeeded() => strings.vScanPermissionNeeded;
   String scanError(ScanError error) => switch (error) {
     ScanError.cameraUnavailable => strings.vScanErrorCamera,
@@ -52,7 +53,8 @@ class Prompts {
   };
 
   // ---- amount (drawn)
-  String amountIntro(String payeeName) => strings.vAmountIntro(payeeName);
+  String amountIntro(String payeeName) =>
+      '${strings.vAmountIntro(payeeName)} ${strings.vLineInputAvailable}';
   String amountValue(int rupees) => strings.vAmountValue('$rupees');
   String amountReview(int rupees) => strings.vAmountReview('$rupees');
   String confirmOrReenter() => strings.vConfirmOrReenter;
@@ -61,11 +63,14 @@ class Prompts {
   String drawClearer() => strings.vDrawClearer;
   String authenticateToContinue() => strings.vAuthenticateToContinue;
   String authCancelledAmount() => strings.vAuthCancelledAmount;
+  String lineInputModeChanged(bool enabled) =>
+      enabled ? strings.vLineInputEnabled : strings.vLineInputDisabled;
 
   // ---- PIN (drawn)
-  String enterPin() => strings.vEnterPin;
+  String enterPin() => '${strings.vEnterPin} ${strings.vLineInputAvailable}';
   String digitEntered(int count) => strings.vDigitEntered(count);
-  String pinProgress(int entered, int total) => strings.vPinProgress(entered, total);
+  String pinProgress(int entered, int total) =>
+      strings.vPinProgress(entered, total);
   String pinComplete() => strings.vPinComplete;
   String pinCleared() => strings.vPinCleared;
 
@@ -75,7 +80,8 @@ class Prompts {
   String processingWait() => strings.vProcessingWait;
   String success(PaymentSuccess result) =>
       strings.vSuccess(spokenMoney(result.amount), result.payee.name);
-  String failed(PaymentFailure failure) => strings.vFailed(failureReason(failure.code));
+  String failed(PaymentFailure failure) =>
+      strings.vFailed(failureReason(failure.code));
 
   String failureReason(FailureCode code) => switch (code) {
     FailureCode.declined => strings.failureDeclined,
@@ -87,7 +93,11 @@ class Prompts {
 
   // ---- receipt (transaction ID and date are shown on screen but not spoken)
   String receipt(PaymentSuccess result, int autoHomeSeconds) =>
-      strings.receiptAnnouncement(spokenMoney(result.amount), result.payee.name, autoHomeSeconds);
+      strings.receiptAnnouncement(
+        spokenMoney(result.amount),
+        result.payee.name,
+        autoHomeSeconds,
+      );
 
   // ---- formatting helpers (shared by speech and display)
 
@@ -95,7 +105,10 @@ class Prompts {
   String spokenMoney(Money money) {
     final rupees = strings.spokenRupees(money.rupees);
     if (money.paiseRemainder == 0) return rupees;
-    return strings.spokenRupeesAndPaise(rupees, strings.spokenPaise(money.paiseRemainder));
+    return strings.spokenRupeesAndPaise(
+      rupees,
+      strings.spokenPaise(money.paiseRemainder),
+    );
   }
 
   /// "₹1,250.00"

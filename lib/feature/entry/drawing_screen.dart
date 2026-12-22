@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/gesture/swipe_detector.dart';
 import '../../core/ui/drawing_pad.dart';
+import '../../core/ui/digit_input_method.dart';
 import '../../core/ui/parts.dart';
 import '../../core/ui/screen_base.dart';
 import '../../core/ui/shapes.dart';
@@ -16,7 +17,8 @@ enum EntryMode { drawing, review }
 ///           increments the digit; a touch with no crossings is zero.
 ///  REVIEW:  reached when input is complete, or after a pause in drawing. Drawing is off;
 ///           "Swipe right to confirm or left to re-enter".
-abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenState<T> {
+abstract class DrawingScreenState<T extends ZariyaScreen>
+    extends ZariyaScreenState<T> {
   /// Pause in drawing before asking to confirm.
   static const idleBeforeReview = Duration(seconds: 4);
 
@@ -33,6 +35,8 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   String get title;
   IconData get bottomIcon;
   bool get showInk;
+  bool get _usingDirectionChanges =>
+      services.digitInputMethod == DigitInputMethod.directionChanges;
 
   /// Move to REVIEW automatically after the user stops drawing (amount), or only when complete
   /// (PIN).
@@ -57,6 +61,15 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
 
   @override
   bool onGesture(Gesture gesture) {
+    if (gesture == Gesture.swipeDown) {
+      if (_mode != EntryMode.drawing) return false;
+      services.digitInputMethod = _usingDirectionChanges
+          ? DigitInputMethod.lineCrossings
+          : DigitInputMethod.directionChanges;
+      setState(() {});
+      voice.say(prompts.lineInputModeChanged(_usingDirectionChanges));
+      return true;
+    }
     if (gesture == Gesture.doubleTap) {
       _pendingTap?.cancel();
       _pendingTap = null;
@@ -75,7 +88,9 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
   @override
   void initState() {
     super.initState();
-    _mode = isComplete || (reviewWhenIdle && hasInput) ? EntryMode.review : EntryMode.drawing;
+    _mode = isComplete || (reviewWhenIdle && hasInput)
+        ? EntryMode.review
+        : EntryMode.drawing;
   }
 
   @override
@@ -133,7 +148,11 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
     _pendingTap = null;
     final tapCount = _pendingTapCount;
     _pendingTapCount = 0;
-    for (var i = 0; i < tapCount && mounted && _mode == EntryMode.drawing; i++) {
+    for (
+      var i = 0;
+      i < tapCount && mounted && _mode == EntryMode.drawing;
+      i++
+    ) {
       _handleDigit(0);
     }
   }
@@ -209,7 +228,10 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
                         Text(
                           payee.name,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -224,16 +246,29 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
                         fit: BoxFit.scaleDown,
                         child: Text(
                           readout,
-                          style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 56,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       const Spacer(),
                       ShapeBox(
                         style: ShapeStyle.hintChip,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
                         child: Text(
-                          _mode == EntryMode.drawing ? s.hintDraw : s.hintReview,
-                          style: const TextStyle(fontSize: 15, color: ZariyaColors.textSecondary),
+                          _mode == EntryMode.drawing
+                              ? (_usingDirectionChanges
+                                    ? s.hintDirectionInput
+                                    : s.hintDraw)
+                              : s.hintReview,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: ZariyaColors.textSecondary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -248,6 +283,7 @@ abstract class DrawingScreenState<T extends ZariyaScreen> extends ZariyaScreenSt
             enabled: _mode == EntryMode.drawing,
             showInk: showInk,
             lineCount: crossingLineCount,
+            inputMethod: services.digitInputMethod,
             onTouchStarted: () {
               services.haptics.digitInput();
               _onTouchStarted();

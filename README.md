@@ -47,7 +47,7 @@ Splash ─▶ Home (fingerprint) ─swipe right─▶ Scanner ─(QR found)─�
 
 - **Double tap** repeats the instructions on any screen.
 - **One short buzz:** the swipe was accepted. **Two buzzes:** it isn't available here.
-- **While drawing, swipes are off**, so the top bar of a "7" is ink, not a swipe. They come back when the app says "Swipe right to confirm or left to re-enter".
+- **While drawing, horizontal swipes are off**, so the top bar of a "7" is ink, not a swipe. Swipe down from the top edge to switch between line-crossing input and direction-change input; the selection applies to both Amount and PIN. In direction-change mode, one straight segment is 1, each turn adds one, and a tap is 0.
 - A digit is finished when you lift your finger for 0.7 s. After 4 s without drawing, the amount moves on to the confirm step.
 
 ### Differences between Android and iPhone

@@ -22,6 +22,9 @@ class AppStringsEn extends AppStrings {
   String get titlePin => 'PIN Entry Screen';
 
   @override
+  String get titleInputMethod => 'Choose Input Method';
+
+  @override
   String get titleVoice => 'Voice Payment';
 
   @override
@@ -76,7 +79,15 @@ class AppStringsEn extends AppStrings {
   String get hintDraw => 'Draw anywhere, one digit at a time';
 
   @override
+  String get hintDirectionInput =>
+      'One line is 1; add one turn per number. Tap for 0';
+
+  @override
   String get hintReview => '←  Re-enter  Confirm  →';
+
+  @override
+  String get inputMethodChoiceBody =>
+      'Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.';
 
   @override
   String get voiceBody => 'Voice payment is coming soon.';
@@ -138,6 +149,10 @@ class AppStringsEn extends AppStrings {
 
   @override
   String get vScan => 'Opening scanner. Point your camera at the QR code';
+
+  @override
+  String get vInputMethodChoice =>
+      'QR scanned. Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.';
 
   @override
   String get vScanPermissionNeeded =>
@@ -208,6 +223,18 @@ class AppStringsEn extends AppStrings {
   @override
   String get vAuthCancelledAmount =>
       'Authentication cancelled. Swipe right to try again or left to re-enter';
+
+  @override
+  String get vLineInputAvailable =>
+      'Swipe down from the top edge to use line input: draw one line for 1, then add one turn for each next number. Tap for 0.';
+
+  @override
+  String get vLineInputEnabled =>
+      'Line input is on. Draw one line for 1, then add one turn for each next number. Tap for 0.';
+
+  @override
+  String get vLineInputDisabled =>
+      'Line crossing input is on. Cross invisible lines for each number. Tap for 0.';
 
   @override
   String get vEnterPin => 'Enter pin. Draw one digit at a time';

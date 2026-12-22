@@ -6,6 +6,7 @@
 
   "titleAmount": "Amount Entry Screen",
   "titlePin": "PIN Entry Screen",
+  "titleInputMethod": "Choose Input Method",
   "titleVoice": "Voice Payment",
   "titleProcessing": "Processing",
   "titleSuccess": "Transaction Complete",
@@ -26,7 +27,9 @@
 
   "payingLabel": "Paying:",
   "hintDraw": "Draw anywhere, one digit at a time",
+  "hintDirectionInput": "One line is 1; add one turn per number. Tap for 0",
   "hintReview": "←  Re-enter  Confirm  →",
+  "inputMethodChoiceBody": "Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.",
 
   "voiceBody": "Voice payment is coming soon.",
   "processingBody": "Processing your payment…\nPlease wait",
@@ -51,6 +54,7 @@
   "vBiometricUnavailableIos": "Face ID or Touch ID is not set up on this phone, continuing without it.",
 
   "vScan": "Opening scanner. Point your camera at the QR code",
+  "vInputMethodChoice": "QR scanned. Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.",
   "vScanPermissionNeeded": "Camera permission is needed to scan QR codes. Swipe left to go back",
   "vScanErrorCamera": "The camera is not available. Swipe left to go back",
   "vScanErrorInvalid": "This is not a payment QR code. Keep scanning, or swipe left to cancel",
@@ -75,6 +79,9 @@
   "vDrawClearer": "Please draw a clearer digit",
   "vAuthenticateToContinue": "Authenticate to continue",
   "vAuthCancelledAmount": "Authentication cancelled. Swipe right to try again or left to re-enter",
+  "vLineInputAvailable": "Swipe down from the top edge to use line input: draw one line for 1, then add one turn for each next number. Tap for 0.",
+  "vLineInputEnabled": "Line input is on. Draw one line for 1, then add one turn for each next number. Tap for 0.",
+  "vLineInputDisabled": "Line crossing input is on. Cross invisible lines for each number. Tap for 0.",
 
   "vEnterPin": "Enter pin. Draw one digit at a time",
   "vDigitEntered": "Digit {count} entered",

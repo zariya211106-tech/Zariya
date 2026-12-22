@@ -10,7 +10,10 @@ class FakeGateway implements PaymentGateway {
   int calls = 0;
 
   @override
-  Future<PaymentResult> pay(PaymentRequest request, PinCredential credential) async {
+  Future<PaymentResult> pay(
+    PaymentRequest request,
+    PinCredential credential,
+  ) async {
     calls++;
     await Future<void>.delayed(const Duration(seconds: 1));
     return outcome(request);
@@ -43,11 +46,14 @@ void main() {
     final flow = unlockedFlow(gateway);
     expect(flow.openScanner(), isTrue);
     expect(flow.onPayeeScanned(payee), isTrue);
+    expect(flow.current.screen, Screen.inputMethodChoice);
+    expect(flow.beginAmountEntry(), isTrue);
     expect(flow.confirmAmount(hundred), isTrue);
     return flow;
   }
 
-  void waitForGateway(FakeAsync async) => async.elapse(const Duration(seconds: 2));
+  void waitForGateway(FakeAsync async) =>
+      async.elapse(const Duration(seconds: 2));
 
   test('app starts locked and cannot leave home until unlocked', () {
     final flow = PaymentFlow(succeed);
@@ -67,6 +73,8 @@ void main() {
       flow.openScanner();
       expect(flow.current.screen, Screen.scan);
       flow.onPayeeScanned(payee);
+      expect(flow.current.screen, Screen.inputMethodChoice);
+      flow.beginAmountEntry();
       expect(flow.current.screen, Screen.amount);
       flow.confirmAmount(hundred);
       expect(flow.current.screen, Screen.pin);
@@ -86,7 +94,11 @@ void main() {
       final result = flow.current.result! as PaymentSuccess;
       expect(result.amount, hundred);
       expect(result.payee, payee);
-      expect(credential.isWiped, isTrue, reason: 'PIN must be wiped after payment');
+      expect(
+        credential.isWiped,
+        isTrue,
+        reason: 'PIN must be wiped after payment',
+      );
 
       expect(flow.showReceipt(), isTrue);
       expect(flow.current.screen, Screen.receipt);
@@ -103,6 +115,8 @@ void main() {
     final flow = unlockedFlow()
       ..openScanner()
       ..onPayeeScanned(payee);
+    expect(flow.current.screen, Screen.inputMethodChoice);
+    flow.beginAmountEntry();
     expect(flow.confirmAmount(Money(0)), isFalse);
     expect(flow.current.screen, Screen.amount);
   });
@@ -110,6 +124,7 @@ void main() {
   test('events from the wrong screen are ignored', () {
     final flow = unlockedFlow();
     expect(flow.onPayeeScanned(payee), isFalse);
+    expect(flow.beginAmountEntry(), isFalse);
     expect(flow.confirmAmount(hundred), isFalse);
     expect(flow.submitPin(pin()), isFalse);
     expect(flow.showReceipt(), isFalse);
@@ -128,9 +143,12 @@ void main() {
 
   test('declined payment goes to Failed and retry returns to Pin', () {
     fakeAsync((async) {
-      final flow = flowAtPin(FakeGateway((_) => const PaymentFailure(FailureCode.declined)))
-        ..submitPin(pin())
-        ..onProcessingAnnounced();
+      final flow =
+          flowAtPin(
+              FakeGateway((_) => const PaymentFailure(FailureCode.declined)),
+            )
+            ..submitPin(pin())
+            ..onProcessingAnnounced();
       waitForGateway(async);
       expect(flow.current.screen, Screen.failed);
       expect(flow.retryPin(), isTrue);
@@ -140,18 +158,24 @@ void main() {
     });
   });
 
-  test('gateway exception becomes an unknown failure and still wipes the PIN', () {
-    fakeAsync((async) {
-      final credential = pin();
-      final flow = flowAtPin(FakeGateway((_) => throw StateError('boom')))
-        ..submitPin(credential)
-        ..onProcessingAnnounced();
-      waitForGateway(async);
-      expect(flow.current.screen, Screen.failed);
-      expect((flow.current.result! as PaymentFailure).code, FailureCode.unknown);
-      expect(credential.isWiped, isTrue);
-    });
-  });
+  test(
+    'gateway exception becomes an unknown failure and still wipes the PIN',
+    () {
+      fakeAsync((async) {
+        final credential = pin();
+        final flow = flowAtPin(FakeGateway((_) => throw StateError('boom')))
+          ..submitPin(credential)
+          ..onProcessingAnnounced();
+        waitForGateway(async);
+        expect(flow.current.screen, Screen.failed);
+        expect(
+          (flow.current.result! as PaymentFailure).code,
+          FailureCode.unknown,
+        );
+        expect(credential.isWiped, isTrue);
+      });
+    },
+  );
 
   test('cannot leave while processing', () {
     fakeAsync((async) {
@@ -180,7 +204,9 @@ void main() {
     fakeAsync((async) {
       var attempt = 0;
       final gateway = FakeGateway(
-        (r) => ++attempt == 1 ? const PaymentFailure(FailureCode.network) : success(r),
+        (r) => ++attempt == 1
+            ? const PaymentFailure(FailureCode.network)
+            : success(r),
       );
       final flow = flowAtPin(gateway)
         ..submitPin(pin())
@@ -201,13 +227,21 @@ void main() {
   test('back navigation steps through the journey', () {
     final flow = flowAtPin()..back();
     expect(flow.current.screen, Screen.amount);
-    expect(flow.current.amount, hundred, reason: 'amount is kept when going back from PIN');
+    expect(
+      flow.current.amount,
+      hundred,
+      reason: 'amount is kept when going back from PIN',
+    );
     flow.back();
     expect(flow.current.screen, Screen.scan);
     expect(flow.current.payee, isNull);
     flow.back();
     expect(flow.current.screen, Screen.home);
-    expect(flow.current.appUnlocked, isTrue, reason: 'still unlocked after going back home');
+    expect(
+      flow.current.appUnlocked,
+      isTrue,
+      reason: 'still unlocked after going back home',
+    );
     expect(flow.back(), isFalse, reason: 'back on HOME is left to the system');
   });
 

@@ -115,6 +115,12 @@ abstract class AppStrings {
   /// **'PIN Entry Screen'**
   String get titlePin;
 
+  /// No description provided for @titleInputMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Input Method'**
+  String get titleInputMethod;
+
   /// No description provided for @titleVoice.
   ///
   /// In en, this message translates to:
@@ -223,11 +229,23 @@ abstract class AppStrings {
   /// **'Draw anywhere, one digit at a time'**
   String get hintDraw;
 
+  /// No description provided for @hintDirectionInput.
+  ///
+  /// In en, this message translates to:
+  /// **'One line is 1; add one turn per number. Tap for 0'**
+  String get hintDirectionInput;
+
   /// No description provided for @hintReview.
   ///
   /// In en, this message translates to:
   /// **'←  Re-enter  Confirm  →'**
   String get hintReview;
+
+  /// No description provided for @inputMethodChoiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.'**
+  String get inputMethodChoiceBody;
 
   /// No description provided for @voiceBody.
   ///
@@ -342,6 +360,12 @@ abstract class AppStrings {
   /// In en, this message translates to:
   /// **'Opening scanner. Point your camera at the QR code'**
   String get vScan;
+
+  /// No description provided for @vInputMethodChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'QR scanned. Swipe right to give input by drawing digits. Swipe down to give input by drawing lines.'**
+  String get vInputMethodChoice;
 
   /// No description provided for @vScanPermissionNeeded.
   ///
@@ -462,6 +486,24 @@ abstract class AppStrings {
   /// In en, this message translates to:
   /// **'Authentication cancelled. Swipe right to try again or left to re-enter'**
   String get vAuthCancelledAmount;
+
+  /// No description provided for @vLineInputAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe down from the top edge to use line input: draw one line for 1, then add one turn for each next number. Tap for 0.'**
+  String get vLineInputAvailable;
+
+  /// No description provided for @vLineInputEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Line input is on. Draw one line for 1, then add one turn for each next number. Tap for 0.'**
+  String get vLineInputEnabled;
+
+  /// No description provided for @vLineInputDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Line crossing input is on. Cross invisible lines for each number. Tap for 0.'**
+  String get vLineInputDisabled;
 
   /// No description provided for @vEnterPin.
   ///

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-enum Gesture { swipeLeft, swipeRight, doubleTap }
+enum Gesture { swipeLeft, swipeRight, swipeDown, doubleTap }
 
 class SwipeConfig {
   const SwipeConfig({
@@ -96,10 +96,15 @@ class SwipeDetector {
 
     if (_isSwipe(travel, duration)) {
       _lastTapUpTime = null;
+      if (travel.dy >= config.minSwipeDistance &&
+          travel.dy >= 2.5 * travel.dx.abs()) {
+        return Gesture.swipeDown;
+      }
       return travel.dx > 0 ? Gesture.swipeRight : Gesture.swipeLeft;
     }
 
-    if (travel.distance <= config.maxTapMovement && duration <= config.maxTapDurationMs) {
+    if (travel.distance <= config.maxTapMovement &&
+        duration <= config.maxTapDurationMs) {
       final lastUp = _lastTapUpTime;
       final isSecondTap =
           lastUp != null &&
@@ -121,8 +126,14 @@ class SwipeDetector {
 
   bool _isSwipe(Offset travel, int durationMs) {
     final dx = travel.dx.abs();
-    if (dx < config.minSwipeDistance) return false;
-    if (dx < config.horizontalDominance * travel.dy.abs()) return false;
-    return durationMs <= config.maxSwipeDurationMs || dx >= config.longSwipeDistance;
+    final dy = travel.dy.abs();
+    final horizontal =
+        dx >= config.minSwipeDistance && dx >= config.horizontalDominance * dy;
+    final down =
+        travel.dy >= config.minSwipeDistance &&
+        travel.dy >= 2.5 * dx;
+    if (!horizontal && !down) return false;
+    return durationMs <= config.maxSwipeDurationMs ||
+        math.max(dx, dy) >= config.longSwipeDistance;
   }
 }

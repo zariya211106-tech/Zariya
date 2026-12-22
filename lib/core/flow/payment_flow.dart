@@ -8,6 +8,7 @@ enum Screen {
   home(0),
   voicePayment(1),
   scan(1),
+  inputMethodChoice(2),
   amount(2),
   pin(3),
   processing(4),
@@ -98,7 +99,15 @@ class PaymentFlow extends ChangeNotifier {
 
   bool onPayeeScanned(Payee payee) {
     if (_current.screen != Screen.scan) return false;
-    _go(Screen.amount, payee: payee);
+    _go(Screen.inputMethodChoice, payee: payee);
+    return true;
+  }
+
+  bool beginAmountEntry() {
+    if (_current.screen != Screen.inputMethodChoice || _current.payee == null) {
+      return false;
+    }
+    _go(Screen.amount, payee: _current.payee);
     return true;
   }
 
@@ -113,7 +122,8 @@ class PaymentFlow extends ChangeNotifier {
   bool submitPin(PinCredential credential) {
     final payee = _current.payee;
     final amount = _current.amount;
-    if (_current.screen != Screen.pin || payee == null || amount == null) return false;
+    if (_current.screen != Screen.pin || payee == null || amount == null)
+      return false;
 
     _processingAnnounced = false;
     _go(Screen.processing, payee: payee, amount: amount);
@@ -131,7 +141,12 @@ class PaymentFlow extends ChangeNotifier {
       credential.wipe();
     }
     if (_disposed || _current.screen != Screen.processing) return;
-    _go(Screen.processing, payee: request.payee, amount: request.amount, result: result);
+    _go(
+      Screen.processing,
+      payee: request.payee,
+      amount: request.amount,
+      result: result,
+    );
     _revealResultIfReady();
   }
 
@@ -145,7 +160,10 @@ class PaymentFlow extends ChangeNotifier {
   void _revealResultIfReady() {
     final s = _current;
     final result = s.result;
-    if (s.screen != Screen.processing || result == null || !_processingAnnounced) return;
+    if (s.screen != Screen.processing ||
+        result == null ||
+        !_processingAnnounced)
+      return;
     _go(
       result is PaymentSuccess ? Screen.success : Screen.failed,
       payee: s.payee,
@@ -186,9 +204,15 @@ class PaymentFlow extends ChangeNotifier {
         break; // a payment cannot be abandoned mid-flight
       case Screen.amount:
         _go(Screen.scan);
+      case Screen.inputMethodChoice:
+        _go(Screen.scan);
       case Screen.pin:
         _go(Screen.amount, payee: s.payee, amount: s.amount);
-      case Screen.voicePayment || Screen.scan || Screen.success || Screen.failed || Screen.receipt:
+      case Screen.voicePayment ||
+          Screen.scan ||
+          Screen.success ||
+          Screen.failed ||
+          Screen.receipt:
         goHome();
     }
     return true;
@@ -201,7 +225,12 @@ class PaymentFlow extends ChangeNotifier {
   }
 
   /// Moves to [screen] keeping only the payment data that is passed on explicitly.
-  void _go(Screen screen, {Payee? payee, Money? amount, PaymentResult? result}) {
+  void _go(
+    Screen screen, {
+    Payee? payee,
+    Money? amount,
+    PaymentResult? result,
+  }) {
     _set(
       FlowState(
         appUnlocked: _current.appUnlocked,

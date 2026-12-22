@@ -5,6 +5,7 @@ import '../../mock/mock_digit_recognizer.dart';
 import '../../mock/mock_payment_gateway.dart';
 import '../../scanner/camera_qr_scanner.dart';
 import '../../scanner/guided_android_qr_scanner.dart';
+import '../ui/digit_input_method.dart';
 import '../gesture/haptics.dart';
 import '../security/biometric_gate.dart';
 import '../voice/prompts.dart';
@@ -28,13 +29,15 @@ class AppContainer {
     this.qrScannerFactory = _qrScanner,
     this.digitRecognizerFactory = _digitRecognizer,
     this.paymentGateway = _paymentGateway,
+    this.digitInputMethod = DigitInputMethod.lineCrossings,
   }) : voiceGuide = voiceGuide ?? VoiceGuide(FlutterTtsEngine()),
        biometric = biometric ?? BiometricGate.forPlatform();
 
   // ---- Plug-in points ----
 
   /// The phone's camera, reading UPI QR codes. A fresh instance is created each time the scan screen starts.
-  static QrScanner _qrScanner() => defaultTargetPlatform == TargetPlatform.android
+  static QrScanner _qrScanner() =>
+      defaultTargetPlatform == TargetPlatform.android
       ? GuidedAndroidQrScanner()
       : CameraQrScanner();
 
@@ -58,4 +61,5 @@ class AppContainer {
   final QrScanner Function() qrScannerFactory;
   final DigitRecognizer Function(DigitField field) digitRecognizerFactory;
   final PaymentGateway paymentGateway;
+  DigitInputMethod digitInputMethod;
 }

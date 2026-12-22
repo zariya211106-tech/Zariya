@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'digit_input_method.dart';
+import 'direction_change_digit_counter.dart';
 import 'line_crossing_digit_counter.dart';
 
 typedef DigitCountCallback = void Function(int? digit, bool wasTap);
@@ -11,6 +13,7 @@ class DrawingPad extends StatefulWidget {
     required this.enabled,
     required this.showInk,
     required this.lineCount,
+    required this.inputMethod,
     required this.onTouchStarted,
     required this.onTouchCancelled,
     required this.onLineCrossed,
@@ -20,6 +23,7 @@ class DrawingPad extends StatefulWidget {
   final bool enabled;
   final bool showInk;
   final int lineCount;
+  final DigitInputMethod inputMethod;
   final VoidCallback onTouchStarted;
   final VoidCallback onTouchCancelled;
   final VoidCallback onLineCrossed;
@@ -36,7 +40,9 @@ class _DrawingPadState extends State<DrawingPad> {
   final _ink = _Ink();
   int? _pointer;
   late LineCrossingDigitCounter _counter;
+  final _directionCounter = DirectionChangeDigitCounter();
   Offset _downPosition = Offset.zero;
+  Offset _downGlobalPosition = Offset.zero;
   int _downTimeMs = 0;
   int _crossings = 0;
 
@@ -69,10 +75,12 @@ class _DrawingPadState extends State<DrawingPad> {
 
     _pointer = event.pointer;
     _downPosition = event.localPosition;
+    _downGlobalPosition = event.position;
     _downTimeMs = event.timeStamp.inMilliseconds;
     _crossings = 0;
     _counter = LineCrossingDigitCounter(lineCount: widget.lineCount)
       ..begin(y: event.localPosition.dy, height: height);
+    _directionCounter.begin(event.localPosition);
     _ink.begin(event.localPosition);
     widget.onTouchStarted();
   }
@@ -80,23 +88,47 @@ class _DrawingPadState extends State<DrawingPad> {
   void _onMove(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     _ink.extend(event.localPosition);
-    _countCrossings(event.localPosition.dy);
+    _countInput(event.localPosition);
   }
 
   void _onUp(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
     _ink.extend(event.localPosition);
-    _countCrossings(event.localPosition.dy);
-    final digit = _counter.finish();
+    final travel = event.position - _downGlobalPosition;
     final durationMs = event.timeStamp.inMilliseconds - _downTimeMs;
+    final longSwipeDistance =
+        (MediaQuery.sizeOf(context).width * 0.4).clamp(72.0, double.infinity);
+    final suppressDigitForMethodSwipe =
+        travel.dy >= 72 &&
+        travel.dy >= 1.5 * travel.dx.abs() &&
+        _downGlobalPosition.dy <= 24 &&
+        (durationMs <= 1500 || travel.dy >= longSwipeDistance);
+    if (suppressDigitForMethodSwipe) {
+      _pointer = null;
+      _counter.finish();
+      _directionCounter.finish();
+      _ink.clear();
+      return;
+    }
+    _countInput(event.localPosition);
+    final recognizedDigit =
+        widget.inputMethod == DigitInputMethod.directionChanges
+        ? _directionCounter.finish()
+        : _counter.finish();
     final wasTap =
-        digit == 0 &&
+        recognizedDigit == 0 &&
         _crossings == 0 &&
         (event.localPosition - _downPosition).distance <= _maxTapMovement &&
         durationMs <= _maxTapDurationMs;
 
     _pointer = null;
     _ink.clear();
+    final digit =
+        widget.inputMethod == DigitInputMethod.directionChanges &&
+            recognizedDigit == 0 &&
+            !wasTap
+        ? null
+        : recognizedDigit;
     // A tap is held briefly by the owner so the app can distinguish it from a double tap.
     widget.onDigitDrawn(digit, wasTap);
   }
@@ -105,12 +137,18 @@ class _DrawingPadState extends State<DrawingPad> {
     if (event.pointer != _pointer) return;
     _pointer = null;
     _counter.finish();
+    _directionCounter.finish();
     _ink.clear();
     widget.onTouchCancelled();
   }
 
-  void _countCrossings(double y) {
-    final crossings = _counter.addPoint(y);
+  void _countInput(Offset point) {
+    if (widget.inputMethod == DigitInputMethod.directionChanges) {
+      final turned = _directionCounter.addPoint(point);
+      if (turned) widget.onLineCrossed();
+      return;
+    }
+    final crossings = _counter.addPoint(point.dy);
     _crossings += crossings;
     for (var i = 0; i < crossings; i++) {
       widget.onLineCrossed();

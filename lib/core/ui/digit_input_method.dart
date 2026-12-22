@@ -1,0 +1,1 @@
+enum DigitInputMethod { lineCrossings, directionChanges }
